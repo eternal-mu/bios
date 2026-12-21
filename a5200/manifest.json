@@ -1,0 +1,19 @@
+{
+  "bios": "a5200",
+  "images": [
+    {
+      "file": "5200.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "",
+      "sha256": "97ab1b3dbea6ef7b0c9a317bd02095da254d85af816e818d7a52fe53295b7adb",
+      "size": 2048,
+      "sources_sha256": "d3ef4d111507304f17e852012ec217167b41029ea47035b94acfc4a52ebf036d",
+      "system": "a5200"
+    }
+  ],
+  "licence": "MPL-2.0 AND OFL-1.1",
+  "schema_version": 1,
+  "sources_sha256": "d3ef4d111507304f17e852012ec217167b41029ea47035b94acfc4a52ebf036d",
+  "title": "Atari 5200 system BIOS (6502)",
+  "version": "1.0.5"
+}

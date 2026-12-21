@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned fixed addresses of the 5200 BIOS: the character set, the IRQ stub, and the routines a cart jumps to or whose
+# addresses the RAM vectors are preset to. Addresses from public documentation;
+# No call table: [[symbol]] entries only, checked against the ld65 label file
+# (`-Ln`, kept by build.sh in KEEP_ELF): tools/romfix pin-check --elf <file>.lbl, run by check.sh once an image is committed.
+
+[image]
+base = 0xF800
+
+[[symbol]]
+name = "CHRORG"
+address = 0xF800
+
+[[symbol]]
+name = "IRQSTUB"
+address = 0xFC00
+
+[[symbol]]
+name = "SYSIRQ"
+address = 0xFC03
+
+[[symbol]]
+name = "XITVBL"
+address = 0xFCB2
+
+[[symbol]]
+name = "SYSVBL"
+address = 0xFCB8
+
+[[symbol]]
+name = "VBIBODY"          # SYSVBL + 5, after its three pushes
+address = 0xFCBD
+
+[[symbol]]
+name = "SYSKBD"
+address = 0xFD02
+
+[[symbol]]
+name = "OSDLI"
+address = 0xFEA1

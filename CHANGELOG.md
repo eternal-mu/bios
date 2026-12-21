@@ -1,0 +1,225 @@
+# Changelog
+
+All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+### lynx 1.0.1
+- Hand-off timing, RAM and zero page changes
+
+### odyssey2 1.0.1
+- More carts reach the hand-off; key scan keeps the sound pointer
+- Hand-off 312 cycles after the key, start-up costs fixed
+- Sound registers and early iram bytes at hand-off set
+
+### coleco 1.0.3
+- Hand-off stack words set after the title
+
+### coleco 1.0.4
+- Title segments counted to the slash, through zero bytes
+
+### coleco 1.0.2
+- Boot screen holds 770 frames, fixed length
+
+### coleco 1.0.1
+- Hand-off state and call timing changes
+
+### a5200 1.0.5
+- Hand-off display list flags set
+
+### a5200 1.0.4
+- Character set stays the whole shared font
+
+### a5200 1.0.3
+- Hand-off display list reshaped
+
+### a5200 1.0.2
+- Hand-off lands on a fixed cycle in the scanline
+
+### a5200 1.0.1
+- Interrupt timing, title RAM and default display interrupt set
+
+### coleco 1.0.0
+- First release; every call and mobile object implemented
+
+### fds 0.1.16
+- Tileset loader cost per tile fixed
+
+### fds 0.1.15
+- Window starts with a zero byte; reset entry moved up one byte
+
+### fds 0.1.14
+- Skipped Disk ID byte padding fixed for any-byte disks
+
+### fds 0.1.12
+- Tileset loader keeps all of A in $04
+
+### fds 0.1.11
+- Soft reset timing fixed
+
+### fds 0.1.10
+- Object uploader returns fixed registers
+
+### fds 0.1.9
+- Tileset loader returns fixed registers and leaves $05-$06 alone
+
+### fds 0.1.8
+- Title paced by vertical blank, 25-frame hold, hand-off on a fixed frame
+
+### fds 0.1.7
+- Header block ends two cycles later
+
+### fds 0.1.6
+- Header read cadence, counter-driven 319-frame hold after the load
+
+### fds 0.1.5
+- Hand-off phase after the last frame, MemFill and Delay131 flags
+
+### fds 0.1.4
+- Hand-off after 321 frames, inline IRQ dispatcher, drive tail fixes
+
+### fds 0.1.3
+- Drive tail and entries at the documented addresses, hand-off mirrors
+
+### fds 0.1.2
+- Fill and object helpers, interrupt order and reset flag fixed
+
+### intv 0.1.13
+- Fill-and-print cells keep bit 15 clear, hand-off timing changes
+
+### intv 0.1.12
+- Graphics RAM solid at boot, process table copied after the press
+
+### intv 0.1.11
+- Collision masks, handler offsets and costs, square root range, shorter title
+
+### intv 0.1.10
+- Square root entry, flat object cost, idle scan cost, earlier hand-off
+
+### intv 0.1.9
+- Hook rule, cycles on fill, push and box test, fill-and-print entry
+
+### intv 0.1.8
+- Cycle pads on push and one object entry; smaller sound code
+
+### intv 0.1.7
+- Box test fixed; controller decode and boot stream smaller
+
+### intv 0.1.6
+- Signed distance, push, noise and copy results fixed
+
+### intv 0.1.5
+- Bit helpers, register contracts kept, random keeps R3 and R4
+
+### intv 0.1.4
+- Whistle and cheer sweeps, record clear, counter set, stream pointer
+
+### intv 0.1.3
+- Hand-off takes no interrupt, process counter restart, colour-stack fill
+
+### intv 0.1.2
+- Program start flags clear, fixed cycle costs, process counter suspend and resume
+
+### intv 0.1.1
+- Fixed routine cycle costs, pad return points, hand-off registers, whistle, cheer tail
+
+### fds 0.1.1
+- Insert-disk and error screens, timed writes, helper routines
+
+### intv 0.1.0
+- Unclipped title, hand-off entries, pad press latch, cheer steps, unpinned entries
+
+### fds 0.1.0
+- Open Famicom Disk System BIOS, boot animation and disk routines
+
+### Added
+- Plan for the Famicom Disk System BIOS, with test disk tooling
+- Disk System timing and response fixes
+- Plan and scaffolding for an Intellivision BIOS
+
+### neogeo 1.0.12
+- Cart header check reads a checksum
+
+### neogeo 1.0.11
+- Entry registers, cart check and retry pacing fixed
+
+### neogeo 1.0.10
+- First MVS game entry sees a fixed input byte
+
+### neogeo 1.0.9
+- Coin-pulse call lengths, counter-driven timers, AES start tail, abort status
+
+### neogeo 1.0.8
+- FIX_CLEAR write order, per-record MESS_OUT lengths, one-call title abort
+
+### neogeo 1.0.7
+- Timer tick in the coin call, title abort waits for the blank
+
+### neogeo 1.0.6
+- Short calls by countdown at entry, MESS_OUT per command, CREDIT_CHECK codes
+
+### neogeo 1.0.5
+- CREDIT_CHECK by case, SYSTEM_INT1 at its specified length, SCB1 attribute fill
+
+### neogeo 1.0.4
+- SYSTEM_IO, CARD, READ_CALENDAR and CREDIT_CHECK lengths follow one rule
+
+### neogeo 1.0.3
+- Hand-off at a fixed scanline, stack-free calls, SCB1 fill, call lengths
+
+### neogeo 1.0.2
+- Start spends one or two credits, title blank, faster MESS_OUT
+
+### neogeo 1.0.1
+- Card bus data, Start by user mode, eye-catcher after request 0
+- Start spends the credit, palette zero at hand-off, title blank
+
+### a7800 0.1.7
+- PAL jump at $C610 for carts calling into the window
+
+### a7800 0.1.6
+- PAL carry from vector compare, RAM routine fixed
+
+### a7800 0.1.5
+- 2600 start routine with our own fixed hand-off timing
+
+### a7800 0.1.4
+- PAL pad fills, three-edge wait, control write timed for ProSystem
+
+### a7800 0.1.3
+- PAL hand-off timing and empty-slot behavior changes
+
+### a7800 0.1.2
+- 2600 start keeps the BIOS hidden; PAL hand-off timing changes
+
+### a7800 0.1.1
+- NTSC hand-off timing changes; 2600 start steadier
+
+## [0.2.0] - 2026-12-11
+
+### neogeo 1.0.0
+- Full drop-in set: 68000 BIOS, Z80 BIOS, zoom table, fix layer
+
+### lynx 1.0.0
+- First release
+
+### a5200 1.0.0
+- First release
+
+### odyssey2 1.0.0
+- First release
+
+### coleco 0.2.0
+- Early preview, unstable zip only
+
+### Changed
+- Two zips: stable and unstable
+- License now MPL-2.0
+- New boot jingle and kerned wordmark
+
+## [0.1.0] - 2026-12-10
+
+### Added
+- Open Neo Geo BIOS, 68000 side, eight images
+- Build kit and tools
+- Tagged releases with checksums

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of the 5200 test carts (vectors.s): 32 bytes at RAM $0400. The a5200 core gives no RAM pointer, so emuboot reads it from the
+# savestate (source = "state", tools/emuboot). Stage 1 = hand-off reached the cart, 2 = the NMI sources fired, 3 = timer 1 fired too.
+[probe]
+source = "state"
+offset = 1024
+size = 32
+handoff = { at = 0, min = 1 }
+pass = { at = 0, equals = "03" }
+ticks = { at = 1, size = 2, endian = "little" }

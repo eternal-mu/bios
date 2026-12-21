@@ -1,0 +1,19 @@
+{
+  "bios": "odyssey2",
+  "images": [
+    {
+      "file": "o2rom.bin",
+      "licence": "MPL-2.0",
+      "region": "",
+      "sha256": "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238",
+      "size": 1024,
+      "sources_sha256": "e981ae2c5c8ae7340e0bfd8d170433cca3089e18e300c46dfbd266a5efa0e1ec",
+      "system": "odyssey2"
+    }
+  ],
+  "licence": "MPL-2.0",
+  "schema_version": 1,
+  "sources_sha256": "e981ae2c5c8ae7340e0bfd8d170433cca3089e18e300c46dfbd266a5efa0e1ec",
+  "title": "Odyssey2 / Videopac G7000 system BIOS (internal ROM of the 8048)",
+  "version": "1.0.1"
+}

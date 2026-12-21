@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for lynx (read by tools/manifest).
+[bios]
+name = "lynx"
+title = "Atari Lynx boot ROM (65C02)"
+arch = "6502"
+licence = "MPL-2.0"
+version = "1.0.1"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+released = true     # true: in the stable zip, and the version is 1.0.0 or later
+root_name = "lynxboot.img"   # the name Handy and Beetle Lynx open from the system folder
+sources = ["lynx/boot.s", "lynx/lynx.cfg", "lynx/build.sh"]
+
+# Beetle Lynx opens lynxboot.img from the system directory (512 bytes, no magic). build.sh writes lynxboot.bin; install it under that name.
+[[image]]
+file = "lynxboot.bin"
+system = "lynx"
+default = true

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for a7800 (read by tools/manifest).
+[bios]
+name = "a7800"
+title = "Atari 7800 system BIOS (6502)"
+arch = "6502"
+licence = "MPL-2.0 AND OFL-1.1"
+version = "0.1.7"   # this BIOS's own version; `released` is left for the maintainer
+root_name = "7800 BIOS (U).rom"   # the name the libretro ProSystem core reads for an NTSC cart; the PAL image has its own root_name below
+pins = "a7800/pins.toml"
+sources = ["a7800/bios.s", "a7800/a7800.cfg", "a7800/build.sh", "a7800/boot/gen_boot.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+
+# Two images from one source (a region define): NTSC is the 4096 bytes at $F000, PAL the 16384 bytes at $C000 with the same top 4 KiB layout.
+# build.sh writes a7800-ntsc.bin and a7800-pal.bin; both sit at the zip root as "7800 BIOS (U).rom" and "7800 BIOS (E).rom".
+[[image]]
+file = "a7800-ntsc.bin"
+system = "a7800"
+region = "us"
+default = true
+
+[[image]]
+file = "a7800-pal.bin"
+system = "a7800"
+region = "eu"
+root_name = "7800 BIOS (E).rom"

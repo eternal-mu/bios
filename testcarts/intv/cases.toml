@@ -1,0 +1,669 @@
+# SPDX-License-Identifier: MPL-2.0
+# Default calltest cases: one nominal case for every callable pinned address, with inputs the public documentation gives.
+# `call = "<pin name>"` (intv/pins.toml) or an address; regs are R0-R4 (R5 is the link); presets go in the scratch RAM ($0C00-$0EFF), $0100-$01EF or the BACKTAB; `inline` follows the call.
+# Not called here, and why: reset and interrupt (the hand-off and the interrupt-path carts), isr_return (the hook cart), read_number (waits for a hand controller).
+# U: the data formats of the tune and sound-effect calls: those cases only prove the call returns until their format is public. `random` and `addr_to_xy` preset
+# the cells they depend on (the seed, the four words at R1).
+
+[[case]]
+name = "vblank_blank"
+call = "vblank_blank"
+
+[[case]]
+name = "sign_extend_negative"
+call = "sign_extend"
+regs = { r0 = 0x00F0 }
+
+[[case]]
+name = "sign_extend_positive"
+call = "sign_extend"
+regs = { r0 = 0x0070 }
+
+[[case]]
+name = "random_small"
+call = "random"
+regs = { r0 = 6 }
+presets = [[0x035E, [0x03FF]]]
+
+[[case]]
+name = "random_byte"
+call = "random"
+regs = { r0 = 255 }
+presets = [[0x035E, [0xACE1]]]
+
+[[case]]
+name = "random_limit_zero_leaves_the_seed"
+call = "random"
+regs = { r0 = 0 }
+presets = [[0x035E, [0x1234]]]
+
+[[case]]
+name = "random_limit_one_advances_the_seed"
+call = "random"
+regs = { r0 = 1 }
+presets = [[0x035E, [0x1234]]]
+
+[[case]]
+name = "clear_mem"
+call = "clear_mem"
+regs = { r0 = 8, r4 = 0x0C00 }
+presets = [[0x0C00, [0x155, 0x155, 0x155, 0x155, 0x155, 0x155, 0x155, 0x155, 0x155, 0x155]]]
+
+[[case]]
+name = "fill_mem"
+call = "fill_mem"
+regs = { r0 = 8, r1 = 0x02A5, r4 = 0x0C00 }
+presets = [[0x0C00, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]]
+
+[[case]]
+name = "addr_to_xy"
+call = "addr_to_xy"
+regs = { r1 = 0x0C00 }
+presets = [[0x0C00, [0x0111, 0x0222, 0x1234, 0x5678]]]
+
+[[case]]
+name = "push_r1_r4"
+call = "push_r1_r4"
+regs = { r1 = 0x0111, r2 = 0x0222, r3 = 0x0333, r4 = 0x0C00 }
+
+[[case]]
+name = "print_at"
+call = "print_at"
+regs = { r1 = 0x0C00, r3 = 7, r4 = 0x0200 }
+presets = [[0x0C00, [72, 73, 33, 0]]]
+
+[[case]]
+name = "print_inline"
+call = "print_inline"
+regs = { r3 = 7, r4 = 0x0210 }
+inline = [72, 73, 33, 0]
+
+[[case]]
+name = "print_num_zero"
+call = "print_num_zero"
+regs = { r0 = 1234, r1 = 6, r3 = 7, r4 = 0x0220 }
+
+[[case]]
+name = "print_num_space"
+call = "print_num_space"
+regs = { r0 = 42, r1 = 4, r3 = 7, r4 = 0x0230 }
+
+[[case]]
+name = "print_num_zero_negative"
+call = "print_num_zero"
+regs = { r0 = 0xFFD6, r1 = 4, r3 = 7, r4 = 0x0240 }
+
+[[case]]
+name = "print_num_space_more_digits_than_r1"
+call = "print_num_space"
+regs = { r0 = 12345, r1 = 3, r3 = 7, r4 = 0x0250 }
+
+[[case]]
+name = "print_at_with_bit_15_in_the_attribute"
+call = "print_at"
+regs = { r1 = 0x0C00, r3 = 0x8007, r4 = 0x0260 }
+presets = [[0x0C00, [72, 73, 33, 0]]]
+
+[[case]]
+name = "print_at_ends_on_the_low_seven_bits"
+call = "print_at"
+regs = { r1 = 0x0C00, r3 = 7, r4 = 0x0270 }
+presets = [[0x0C00, [72, 0x80, 73, 0]]]
+
+[[case]]
+name = "psg_silence"
+call = "psg_silence"
+
+[[case]]
+name = "tune_flute"
+call = "tune_flute"
+inline = [0]
+push_ret = true
+
+[[case]]
+name = "tune_organ"
+call = "tune_organ"
+inline = [0]
+push_ret = true
+
+[[case]]
+name = "sfx_stock"
+call = "sfx_stock"
+inline = [0]
+push_ret = true
+
+[[case]]
+name = "sfx_noise"
+call = "sfx_noise"
+inline = [0]
+push_ret = true
+
+[[case]]
+name = "square"
+call = "square"
+regs = { r0 = 12 }
+
+[[case]]
+name = "multiply"
+call = "multiply"
+regs = { r0 = 12, r1 = 13 }
+
+[[case]]
+name = "divide"
+call = "divide"
+regs = { r1 = 100, r2 = 7 }
+
+[[case]]
+name = "divide_by_zero"
+call = "divide"
+regs = { r1 = 100, r2 = 0 }
+
+[[case]]
+name = "razz"
+call = "razz"
+regs = { r0 = 4 }
+
+[[case]]
+name = "cheer"
+call = "cheer"
+regs = { r0 = 4 }
+
+[[case]]
+name = "whistle"
+call = "whistle"
+regs = { r0 = 4 }
+
+# Sound streams that play: notes with and without the gap flag, a rest, a skipped word, then the end; the case runs 120 frames so every note and the stream end are reached.
+[[case]]
+name = "tune_flute_notes"
+call = "tune_flute"
+inline = [0x0C9, 0x012, 0x001, 0x3F0, 0x1C4, 0x2D8, 0x0F3, 0]
+push_ret = true
+frames = 120
+
+[[case]]
+name = "tune_organ_notes"
+call = "tune_organ"
+inline = [0x0C9, 0x012, 0x001, 0x1C4, 0x2D8, 0x0F3, 0]
+push_ret = true
+frames = 120
+
+[[case]]
+name = "sfx_stock_notes"
+call = "sfx_stock"
+inline = [0x0C9, 0x012, 0x001, 0x1C4, 0x0F3, 0]
+push_ret = true
+frames = 120
+
+[[case]]
+name = "tune_flute_second_call_replaces_the_first"
+call = "tune_flute"
+inline = [0x0C2, 0x0D2, 0x0E2, 0]
+push_ret = true
+frames = 30
+
+# The registers a call leaves alone are part of its contract, so these cases put a distinct value in every register the call does not take: a routine that uses
+# one as scratch and does not restore it shows up. Sentinels: R0 $0100, R1 $0211, R2 $0322, R3 $0133, R4 $0244 (only for the registers the call does not take).
+[[case]]
+name = "clear_mem_sentinels"
+call = "clear_mem"
+regs = { r0 = 4, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0C00 }
+presets = [[0x0C00, [0x155, 0x155, 0x155, 0x155, 0x155, 0x155]]]
+
+[[case]]
+name = "fill_mem_sentinels"
+call = "fill_mem"
+regs = { r0 = 4, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0C00 }
+presets = [[0x0C00, [0, 0, 0, 0, 0, 0]]]
+
+[[case]]
+name = "copy_sentinels"
+call = 0x1730
+regs = { r0 = 4, r1 = 0x0C10, r2 = 0x0322, r3 = 0x0133, r4 = 0x0C00 }
+presets = [[0x0C00, [1, 2, 3, 4, 5, 6, 7, 8]], [0x0C10, [0, 0, 0, 0, 0, 0, 0, 0]]]
+
+[[case]]
+name = "addr_to_xy_sentinels"
+call = "addr_to_xy"
+regs = { r0 = 0x0100, r1 = 0x0C00, r4 = 0x0244 }
+presets = [[0x0C00, [0x0111, 0x0222, 0x1234, 0x5678]]]
+
+[[case]]
+name = "push_r1_r4_sentinels"
+call = "push_r1_r4"
+regs = { r0 = 0x0100, r1 = 0x0111, r2 = 0x0222, r3 = 0x0333, r4 = 0x0C00 }
+
+[[case]]
+name = "sign_extend_sentinels"
+call = "sign_extend"
+regs = { r0 = 0x00F0, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "vblank_blank_sentinels"
+call = "vblank_blank"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "psg_silence_sentinels"
+call = "psg_silence"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "random_sentinels"
+call = "random"
+regs = { r0 = 100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+presets = [[0x035E, [0xACE1]]]
+
+[[case]]
+name = "multiply_sentinels"
+call = "multiply"
+regs = { r0 = 12, r1 = 13, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "square_sentinels"
+call = "square"
+regs = { r0 = 12, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "divide_sentinels"
+call = "divide"
+regs = { r0 = 0x0100, r1 = 100, r2 = 7, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "print_num_zero_sentinels"
+call = "print_num_zero"
+regs = { r0 = 456, r1 = 6, r2 = 0x0322, r3 = 7, r4 = 0x0230 }
+
+[[case]]
+name = "print_num_space_sentinels"
+call = "print_num_space"
+regs = { r0 = 42, r1 = 4, r2 = 0x0322, r3 = 7, r4 = 0x0238 }
+
+[[case]]
+name = "print_inline_sentinels"
+call = "print_inline"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 7, r4 = 0x0240 }
+inline = [72, 73, 0]
+
+[[case]]
+name = "razz_sentinels"
+call = "razz"
+regs = { r0 = 4, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "cheer_sentinels"
+call = "cheer"
+regs = { r0 = 4, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "whistle_sentinels"
+call = "whistle"
+regs = { r0 = 4, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "tune_flute_sentinels"
+call = "tune_flute"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+inline = [0]
+push_ret = true
+
+[[case]]
+name = "sfx_noise_sentinels"
+call = "sfx_noise"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+inline = [5, 0]
+push_ret = true
+
+# Unpinned entries that carts call: the bit helpers (R0 = a bit number, the mask is 1 << R0), `$1745` (that mask), `$174F` (two bytes joined), `$1757`
+# (sign-extend into R1), the fill with the colour-stack rule, the stream cell writer. `$16E6` and `$16DB` take the cell's address from the word after the call.
+[[case]]
+name = "set_bit_in_011A"
+call = 0x16CF
+regs = { r0 = 3, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+presets = [[0x011A, [0x01]]]
+
+[[case]]
+name = "clear_bit_in_011A"
+call = 0x16D5
+regs = { r0 = 3, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+presets = [[0x011A, [0xFF]]]
+
+[[case]]
+name = "set_bit_in_the_cell_after_the_call"
+call = 0x16E6
+regs = { r0 = 2, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+inline = [0x0240]
+presets = [[0x0240, [0x01]]]
+
+[[case]]
+name = "clear_bit_in_the_cell_after_the_call"
+call = 0x16DB
+regs = { r0 = 2, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+inline = [0x0240]
+presets = [[0x0240, [0xFF]]]
+
+[[case]]
+name = "bit_mask_from_number"
+call = 0x1745
+regs = { r0 = 9, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "join_two_bytes"
+call = 0x174F
+regs = { r0 = 0x012A, r1 = 0x0345, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "sign_extend_into_r1"
+call = 0x1757
+regs = { r0 = 0x00F0, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+
+[[case]]
+name = "colour_stack_fill_bit_13_rule_off"
+call = 0x1853
+regs = { r0 = 5, r1 = 0x0211, r2 = 0x0322, r3 = 0x2007, r4 = 0x0230 }
+presets = [[0x0105, [0]]]
+
+[[case]]
+name = "colour_stack_fill_bit_13_rule_on"
+call = 0x1853
+regs = { r0 = 5, r1 = 0x0211, r2 = 0x0322, r3 = 0x2007, r4 = 0x0240 }
+presets = [[0x0105, [1]]]
+
+[[case]]
+name = "zero_decle_at_r1_plus_1"
+call = 0x17AE
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+presets = [[0x0C00, [0x155, 0x155, 0x155]]]
+
+# The effects after the call returns, observed at three points of the script: the PSG image and the sound cells after 20, 70 and 100 frames of `cheer` (R0 = 3), after
+# 6 and 14 of `whistle` (R0 = 3) and 30 of `razz`.
+[[case]]
+name = "cheer_3_frames_20"
+call = "cheer"
+regs = { r0 = 3 }
+frames = 20
+
+[[case]]
+name = "cheer_3_frames_70"
+call = "cheer"
+regs = { r0 = 3 }
+frames = 70
+
+[[case]]
+name = "cheer_3_frames_100"
+call = "cheer"
+regs = { r0 = 3 }
+frames = 100
+
+[[case]]
+name = "cheer_10_frames_240"
+call = "cheer"
+regs = { r0 = 10 }
+frames = 240
+
+[[case]]
+name = "whistle_3_frames_6"
+call = "whistle"
+regs = { r0 = 3 }
+frames = 6
+
+[[case]]
+name = "whistle_3_frames_14"
+call = "whistle"
+regs = { r0 = 3 }
+frames = 14
+
+[[case]]
+name = "razz_4_frames_30"
+call = "razz"
+regs = { r0 = 4 }
+frames = 30
+
+# the box test at `$16F7` (R1 = a record whose words 2 and 3 hold a position in their high bytes, R2 = a point packed as two bytes, R4 = two half-sizes packed the same way;
+# R5 = the first half-size minus the horizontal distance, R4 = the second minus the vertical distance (or the second half-size as it is when the first test borrowed), C = no borrow in the last subtraction
+# that ran, R0 = R2 = R3 = the point). Carts call it in a loop over their object records. `$16E9` is the middle of the set-bit core: a cart that jumps there has pushed R0 and R1 and loaded
+# R1 with the cell's address itself (R5 = the return), and the core pops R5, R1 and R0 again. The two `sfx_noise` entries with the priority rejected, and the default-priority entry `$1BBB`.
+[[case]]
+name = "box_test_inside"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x343F, r3 = 0x0133, r4 = 0x0A0A }
+presets = [[0x0C00, [0x0000, 0x0000, 0x3255, 0x3C77]]]
+
+[[case]]
+name = "box_test_x_outside"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x343F, r3 = 0x0133, r4 = 0x010A }
+presets = [[0x0C00, [0x0000, 0x0000, 0x3255, 0x3C77]]]
+
+[[case]]
+name = "box_test_y_outside"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x3450, r3 = 0x0133, r4 = 0x0A05 }
+presets = [[0x0C00, [0x0000, 0x0000, 0x3255, 0x3C77]]]
+
+[[case]]
+name = "box_test_record_ahead_of_the_point"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x2832, r3 = 0x0133, r4 = 0x1414 }
+presets = [[0x0C00, [0x0000, 0x0000, 0x3255, 0x3C77]]]
+
+[[case]]
+name = "box_test_high_bit_point"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x903C, r3 = 0x0133, r4 = 0x0A0A }
+presets = [[0x0C00, [0x0000, 0x0000, 0x9655, 0x3C77]]]
+
+[[case]]
+name = "box_test_zero_point"
+call = 0x16F7
+regs = { r0 = 0x0100, r1 = 0x0C00, r2 = 0x0000, r3 = 0x0133, r4 = 0x0A0A }
+presets = [[0x0C00, [0x0000, 0x0000, 0x0055, 0x0077]]]
+
+[[case]]
+name = "set_bit_core_entered_after_its_prologue"
+jump = 0x16E9
+regs = { r0 = 3, r1 = 0x0C40, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+presets = [[0x0C40, [0x0001]], [0x0EFE, [0x0777, 0x0666]]]
+
+[[case]]
+name = "sfx_noise_rejected_sentinels"
+call = "sfx_noise"
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+inline = [0x10, 0]
+push_ret = true
+presets = [[0x0146, [0x90]]]
+
+[[case]]
+name = "sfx_default_priority_sentinels"
+call = 0x1BBB
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 0x0322, r3 = 0x0133, r4 = 0x0244 }
+push_ret = true
+
+# The distance entries: `$178C` takes A = (R0, R1) and B = (R2, R3) and leaves R0 and R1 the signed differences B minus A, R2 the sum of their squares, R3 and R4 A's x and y, R5 = `$179E`;
+# `$1784` first reads A's two words from [R4] as their high bytes. Carts call both; the 0.1.5 image does not return from either.
+[[case]]
+name = "distance_b_after_a"
+call = 0x178C
+regs = { r0 = 10, r1 = 20, r2 = 13, r3 = 24, r4 = 0x0244 }
+
+[[case]]
+name = "distance_b_before_a"
+call = 0x178C
+regs = { r0 = 13, r1 = 24, r2 = 10, r3 = 20, r4 = 0x0244 }
+
+[[case]]
+name = "distance_with_a_read_from_two_words"
+call = 0x1784
+regs = { r0 = 0x0100, r1 = 0x0211, r2 = 13, r3 = 24, r4 = 0x0C00 }
+presets = [[0x0C00, [0x0111, 0x0222]]]
+
+# Three more entries: `$1871` (fill then print inline), `$189E` (fill then print a number left-aligned) and `$1E23` (square root of R1). R3 and R4 are kept
+# by `$1E23` and R3 is returned with bit 15 cleared by `$1871`. Inputs of 32680 to 65532 for `$1E23` do not return, so no case uses them.
+
+[[case]]
+name = "fill_print_inline_three_cells"
+call = 0x1871
+regs = { r0 = 3, r3 = 0x2007, r4 = 0x0230 }
+inline = [65, 66, 0]
+
+[[case]]
+name = "fill_print_inline_one_cell_four_chars"
+call = 0x1871
+regs = { r0 = 1, r3 = 0x2007, r4 = 0x0230 }
+inline = [65, 66, 67, 68, 0]
+
+[[case]]
+name = "fill_print_inline_five_cells_one_char"
+call = 0x1871
+regs = { r0 = 5, r3 = 0x2007, r4 = 0x0230 }
+inline = [65, 0]
+
+[[case]]
+name = "fill_print_inline_bit15_in_r3"
+call = 0x1871
+regs = { r0 = 3, r3 = 0xA007, r4 = 0x0230 }
+inline = [65, 66, 0]
+
+[[case]]
+name = "fill_print_inline_empty_string"
+call = 0x1871
+regs = { r0 = 3, r3 = 0x2007, r4 = 0x0230 }
+inline = [0]
+
+[[case]]
+name = "fill_print_inline_mode_bit_set"
+call = 0x1871
+regs = { r0 = 3, r3 = 0x2007, r4 = 0x0230 }
+inline = [65, 66, 0]
+presets = [[0x0105, [1]]]
+
+[[case]]
+name = "fill_print_number_42_in_four"
+call = 0x189E
+regs = { r0 = 42, r1 = 4, r3 = 0x2007, r4 = 0x0230 }
+
+[[case]]
+name = "fill_print_number_zero_in_three"
+call = 0x189E
+regs = { r0 = 0, r1 = 3, r3 = 0x2007, r4 = 0x0230 }
+
+[[case]]
+name = "fill_print_number_negative"
+call = 0x189E
+regs = { r0 = 0xFFFB, r1 = 3, r3 = 0x2007, r4 = 0x0230 }
+
+[[case]]
+name = "fill_print_number_five_digits"
+call = 0x189E
+regs = { r0 = 0x3039, r1 = 5, r3 = 0x1007, r4 = 0x0240 }
+
+[[case]]
+name = "fill_print_number_one_cell"
+call = 0x189E
+regs = { r0 = 7, r1 = 1, r3 = 0x2007, r4 = 0x0230 }
+
+[[case]]
+name = "fill_print_number_bit15_in_r3"
+call = 0x189E
+regs = { r0 = 5, r1 = 3, r3 = 0xA007, r4 = 0x0230 }
+
+[[case]]
+name = "fill_print_number_mode_bit_set"
+call = 0x189E
+regs = { r0 = 42, r1 = 4, r3 = 0x2007, r4 = 0x0230 }
+presets = [[0x0105, [1]]]
+
+[[case]]
+name = "isqrt_0"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_1"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 1, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_2"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 2, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_3"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 3, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_4"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 4, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_8"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 8, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_9"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 9, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_14"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 14, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_21"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 21, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_33"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 33, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_44"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 44, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_59"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 59, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_100"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 100, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_255"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 255, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_1000"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0x03E8, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_10000"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0x2710, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_32660"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0x7F94, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_65533"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0xFFFD, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }
+
+[[case]]
+name = "isqrt_65535"
+call = 0x1E23
+regs = { r0 = 0x0555, r1 = 0xFFFF, r2 = 0x0322, r3 = 0x1234, r4 = 0x2345 }

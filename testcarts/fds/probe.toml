@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of the FDS test disks (probe.s): 32 bytes at system RAM $0400, which FCEUmm and Mesen's libretro core both return as the 2 KiB RAM
+# (tools/emuboot generic path, source = "ram"). Stage 1 = the game's reset vector was reached and the state recorded, 2 = five NMIs, 3 = three timer IRQs too.
+# The stage byte is 1 to 3: FCEUmm powers up its RAM with $FF, which is not a stage.
+# `frames`: the run is 600 frames, because the BIOS's boot animation, the load and the stall file come first.
+[probe]
+source = "ram"
+offset = 1024
+size = 32
+frames = 600
+handoff = { at = 0, min = 1, max = 3 }
+pass = { at = 0, equals = "03" }
+ticks = { at = 1, size = 2, endian = "little" }

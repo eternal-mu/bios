@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for a5200 (read by tools/manifest).
+[bios]
+name = "a5200"
+title = "Atari 5200 system BIOS (6502)"
+arch = "6502"
+licence = "MPL-2.0 AND OFL-1.1"
+version = "1.0.5"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+released = true     # true: in the stable zip, and the version is 1.0.0 or later
+root_name = "5200.rom"   # the name the libretro a5200 core and Atari800 load from the system folder (exactly 2048 bytes)
+pins = "a5200/pins.toml"
+sources = ["a5200/bios.s", "a5200/a5200.cfg", "a5200/build.sh", "a5200/boot/gen_boot.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+
+# One image, loaded at $F800. build.sh writes 5200.bin; install it as 5200.rom.
+[[image]]
+file = "5200.bin"
+system = "a5200"
+default = true

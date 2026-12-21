@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of odyssey2-calltest as the O2EM core exposes it: system RAM is the 64 bytes of internal RAM followed by the external RAM, so the
+# cartridge's cell 10h of external RAM is offset 64 + 16 = 80. Stage 1 = the cartridge was entered, 3 = the BIOS call returned; cell 11h counts frames.
+# Format: tools/emuboot/generic.py.
+[probe]
+offset = 80
+frames = 240        # cell 11h is one byte and wraps at 256 frames
+size = 4
+handoff = { at = 0, min = 1 }
+pass = { at = 0, equals = "03" }
+ticks = { at = 1, size = 1, endian = "little" }

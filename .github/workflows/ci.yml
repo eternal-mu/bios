@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: MPL-2.0
+name: CI
+on:
+  push:
+    branches: [main]
+    paths: ['**', '!**.md', '!docs/**', 'CHANGELOG.md']   # docs-only pushes plan nothing, but CHANGELOG.md is checked like code (tools/release/ci_plan.py)
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 1'   # Monday 09:00 UTC: full run on every BIOS, so toolchain drift shows up
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      bios: ${{ steps.plan.outputs.bios }}
+      has_bios: ${{ steps.plan.outputs.has_bios }}
+      emu: ${{ steps.plan.outputs.emu }}
+      has_emu: ${{ steps.plan.outputs.has_emu }}
+      has_neogeo_emu: ${{ steps.plan.outputs.has_neogeo_emu }}
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$EVENT" in workflow_dispatch|schedule) flag=--all ;; *) flag= ;; esac
+          json="$(python3 -I tools/release/ci_plan.py $flag --base "$BASE")"
+          echo "$json"
+          python3 -I -c 'import json,sys;p=json.loads(sys.argv[1]);o=open(sys.argv[2],"a");o.write("bios=%s\nhas_bios=%s\nemu=%s\nhas_emu=%s\nhas_neogeo_emu=%s\ntests=%s\n"%(json.dumps(p["bios"]),str(bool(p["bios"])).lower(),json.dumps(p["emu"]),str(bool(p["emu"])).lower(),str("neogeo" in p["emu"]).lower(),str(p["tests"]).lower()))' "$json" "$GITHUB_OUTPUT"
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: No real BIOS in the repo
+        run: python3 -I tools/guard/nobios.py
+      - name: Licence headers are MPL-2.0
+        run: python3 -I tools/guard/licence.py
+      - name: CHANGELOG is short release notes
+        run: python3 -I tools/guard/changelog.py
+      - name: No home paths, private addresses, ROM-set tags or numbered cross-references in tracked files
+        run: python3 -I tools/guard/terms.py
+      # Optional extra term lists from a secret: a base64 tar.gz of *-terms.* files in RELIABIOS_TERM_LISTS (tools/guard/terms.py
+      # reads the format). A private copy without the secret is red; a public repository or fork skips this step.
+      - name: Extra term lists from a secret
+        if: github.event.repository.private
+        env:
+          LISTS: ${{ secrets.RELIABIOS_TERM_LISTS }}
+        run: |
+          [ -n "$LISTS" ] || { echo "the RELIABIOS_TERM_LISTS secret is not set" >&2; exit 1; }
+          d="$RUNNER_TEMP/terms"; mkdir -m 700 "$d"
+          printf '%s' "$LISTS" | base64 -d | tar -xz -C "$d"
+          RELIABIOS_TERMS="$d" python3 -I tools/guard/terms.py --require
+  bios:
+    needs: plan
+    if: needs.plan.outputs.has_bios == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bios: ${{ fromJSON(needs.plan.outputs.bios) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install this BIOS's toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh "${{ matrix.bios }}")
+      - name: Install the 8048 assembler (no distro package; pinned build from source)
+        if: matrix.bios == 'odyssey2'
+        run: build/install-asl.sh
+      - name: Install the CP1610 assembler (the same pinned asl)
+        if: matrix.bios == 'intv'
+        run: build/install-asl.sh
+      - name: check.sh ${{ matrix.bios }}
+        run: ./check.sh "${{ matrix.bios }}"
+  # Boots each BIOS's own test carts on the pinned headless emulators (tools/emuboot), with the images built fresh.
+  emu:
+    needs: [plan, bios]
+    if: ${{ !cancelled() && needs.plan.outputs.has_emu == 'true' && contains(fromJSON('["success","skipped"]'), needs.bios.result) }}
+    runs-on: ubuntu-24.04   # MAME is pinned to this image's package (tools/emuboot/pins.toml)
+    strategy:
+      fail-fast: false
+      matrix:
+        bios: ${{ fromJSON(needs.plan.outputs.emu) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: pin
+        run: echo "key=$(python3 -I tools/emuboot/emuboot.py pin-key '${{ matrix.bios }}')" >> "$GITHUB_OUTPUT"
+      - name: Cache the emulator builds (keyed by their pinned commits)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/reliabios/emu
+          key: emu-${{ matrix.bios }}-${{ steps.pin.outputs.key }}
+      - name: Install toolchains and MAME
+        run: |
+          pkgs="$(build/ci-deps.sh '${{ matrix.bios }}') $(build/toolchains.sh z80 --package)"
+          if [ '${{ matrix.bios }}' = neogeo ]; then pkgs="$pkgs mame=$(python3 -I -c 'import tomllib;print(tomllib.load(open("tools/emuboot/pins.toml","rb"))["mame"]["version"])')"; fi
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $pkgs
+      - name: Install the 8048 assembler (no distro package; pinned build from source)
+        if: matrix.bios == 'odyssey2'
+        run: build/install-asl.sh
+      - name: Install the CP1610 assembler (the same pinned asl)
+        if: matrix.bios == 'intv'
+        run: build/install-asl.sh
+      - name: Build the pinned emulator cores
+        run: python3 -I tools/emuboot/emuboot.py fetch '${{ matrix.bios }}'
+      - name: Boot ${{ matrix.bios }}'s test carts
+        run: python3 -I tools/emuboot/emuboot.py matrix '${{ matrix.bios }}' --artifacts emu-artifacts
+      - name: Failing frames
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emu-frames-${{ matrix.bios }}
+          path: emu-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+  # The drop-in containers (neogeo.zip, aes.zip) as release.py lays them out. The real release skips them until sm1 and zoom are released (a visible notice);
+  # the preview build includes the unreleased companions, so the container layout and the swap16 byte order are checked today.
+  dropin:
+    needs: [plan, bios]
+    if: ${{ !cancelled() && needs.plan.outputs.has_neogeo_emu == 'true' && contains(fromJSON('["success","skipped"]'), needs.bios.result) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: pin
+        run: echo "key=$(python3 -I tools/emuboot/emuboot.py pin-key neogeo)" >> "$GITHUB_OUTPUT"
+      - name: Cache the emulator builds (keyed by their pinned commits)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/reliabios/emu
+          key: emu-neogeo-${{ steps.pin.outputs.key }}
+      - name: Install toolchains and MAME
+        run: |
+          mame="mame=$(python3 -I -c 'import tomllib;print(tomllib.load(open("tools/emuboot/pins.toml","rb"))["mame"]["version"])')"
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh) $(build/toolchains.sh z80 --package) $mame
+      - name: Build the pinned emulator cores
+        run: python3 -I tools/emuboot/emuboot.py fetch neogeo
+      - name: Boot the release's containers as they ship
+        run: |
+          python3 -I tools/release/release.py dist 0.0.0 --out dist
+          python3 -I tools/emuboot/emuboot.py dropin --dist dist --artifacts emu-artifacts
+      - name: Boot the preview containers (unreleased companions included)
+        run: python3 -I tools/emuboot/emuboot.py dropin --preview --artifacts emu-artifacts
+      - name: Failing frames
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emu-frames-dropin
+          path: emu-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+  tests:
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests
+        run: ./check.sh --tests-only
+  # The one check branch protection requires: green when every job that ran passed (skipped jobs are fine).
+  ci-ok:
+    needs: [plan, guard, bios, emu, dropin, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs passed or were skipped
+        run: |
+          echo '${{ toJSON(needs) }}' | python3 -I -c 'import json,sys;d=json.load(sys.stdin);bad={k:v["result"] for k,v in d.items() if v["result"] not in ("success","skipped")};print(bad or "ok");sys.exit(1 if bad else 0)'

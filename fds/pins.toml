@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned fixed addresses of the FDS BIOS: the 48 routines a disk program calls (FDS BIOS page), the NMI entry an
+# emulator watches, and the four handlers the $0100/$0101 selectors reach. Addresses are from public documentation;
+# No call table: [[symbol]] entries only, checked against the ld65 label file (`-Ln`, kept by build.sh in KEEP_ELF):
+# tools/romfix pin-check --elf <file>.lbl. fds/gen_layout.py turns this file into the linker segments, so an address lives here only.
+
+[image]
+base = 0xE000
+
+[[symbol]]
+name = "Delay131"
+address = 0xE149   # 131 cycles with the JSR
+
+[[symbol]]
+name = "Delayms"
+address = 0xE153
+
+[[symbol]]
+name = "DisPFObj"
+address = 0xE161
+
+[[symbol]]
+name = "EnPFObj"
+address = 0xE16B
+
+[[symbol]]
+name = "DisObj"
+address = 0xE171
+
+[[symbol]]
+name = "EnObj"
+address = 0xE178
+
+[[symbol]]
+name = "DisPF"
+address = 0xE17E
+
+[[symbol]]
+name = "EnPF"
+address = 0xE185
+
+[[symbol]]
+name = "NMIEntry"
+address = 0xE18B   # the NMI vector's target; an emulator watches the byte at $E18C, so the instruction here is at least 2 bytes
+
+[[symbol]]
+name = "NmiVintWait"
+address = 0xE19D   # $0100 = %00xxxxxx target
+
+[[symbol]]
+name = "VINTWait"
+address = 0xE1B2
+
+[[symbol]]
+name = "IrqTransfer"
+address = 0xE1CE   # $0101 = %01xxxxxx target
+
+[[symbol]]
+name = "IrqSkipBytes"
+address = 0xE1D9   # $0101 = %00nnnnnn target
+
+[[symbol]]
+name = "IrqHi"
+address = 0xE1EA   # the IRQ dispatcher's second level (selectors 1x)
+
+[[symbol]]
+name = "IrqAckDelay"
+address = 0xE1EF   # $0101 = %10xxxxxx target
+
+[[symbol]]
+name = "LoadFiles"
+address = 0xE1F8
+
+[[symbol]]
+name = "AppendFile"
+address = 0xE237   # entry of AppendFile
+
+[[symbol]]
+name = "WriteFile"
+address = 0xE239
+
+[[symbol]]
+name = "CheckFileCount"
+address = 0xE2B7
+
+[[symbol]]
+name = "AdjustFileCount"
+address = 0xE2BB
+
+[[symbol]]
+name = "SetFileCount1"
+address = 0xE301
+
+[[symbol]]
+name = "SetFileCount"
+address = 0xE305
+
+[[symbol]]
+name = "GetDiskInfo"
+address = 0xE32A
+
+[[symbol]]
+name = "CheckDiskHeader"
+address = 0xE445   # an emulator hooks reads of this address
+
+[[symbol]]
+name = "GetNumFiles"
+address = 0xE484
+
+[[symbol]]
+name = "SetNumFiles"
+address = 0xE492
+
+[[symbol]]
+name = "FileMatchTest"
+address = 0xE4A0
+
+[[symbol]]
+name = "SkipFiles"
+address = 0xE4DA
+
+[[symbol]]
+name = "VRAMStructWrite"
+address = 0xE7BB
+
+[[symbol]]
+name = "FetchDirectPtr"
+address = 0xE844
+
+[[symbol]]
+name = "WriteVRAMBuffer"
+address = 0xE86A
+
+[[symbol]]
+name = "ReadVRAMBuffer"
+address = 0xE8B3
+
+[[symbol]]
+name = "PrepareVRAMString"
+address = 0xE8D2
+
+[[symbol]]
+name = "PrepareVRAMStrings"
+address = 0xE8E1
+
+[[symbol]]
+name = "GetVRAMBufferByte"
+address = 0xE94F
+
+[[symbol]]
+name = "Pixel2NamConv"
+address = 0xE97D
+
+[[symbol]]
+name = "Nam2PixelConv"
+address = 0xE997
+
+[[symbol]]
+name = "Random"
+address = 0xE9B1
+
+[[symbol]]
+name = "SpriteDMA"
+address = 0xE9C8
+
+[[symbol]]
+name = "CounterLogic"
+address = 0xE9D3
+
+[[symbol]]
+name = "ReadPads"
+address = 0xE9EB
+
+[[symbol]]
+name = "OrPads"
+address = 0xEA0D
+
+[[symbol]]
+name = "ReadDownPads"
+address = 0xEA1A   # entry of ReadDownPads
+
+[[symbol]]
+name = "ReadOrDownPads"
+address = 0xEA1F
+
+[[symbol]]
+name = "ReadDownVerifyPads"
+address = 0xEA36
+
+[[symbol]]
+name = "ReadOrDownVerifyPads"
+address = 0xEA4C
+
+[[symbol]]
+name = "ReadDownExpPads"
+address = 0xEA68
+
+[[symbol]]
+name = "VRAMFill"
+address = 0xEA84
+
+[[symbol]]
+name = "MemFill"
+address = 0xEAD2
+
+[[symbol]]
+name = "SetScroll"
+address = 0xEAEA
+
+[[symbol]]
+name = "JumpEngine"
+address = 0xEAFD
+
+[[symbol]]
+name = "ReadKeyboard"
+address = 0xEB13
+
+[[symbol]]
+name = "LoadTileset"
+address = 0xEBAF
+
+[[symbol]]
+name = "UploadObject"
+address = 0xEC22
+
+# Entries outside the public call table
+[[symbol]]
+name = "IrqEntry"
+address = 0xE1C7   # the IRQ vector's target
+
+[[symbol]]
+name = "DriveTail"
+address = 0xE778   # a drive routine's entry, reached by JSR
+
+[[symbol]]
+name = "ResetEntry"
+address = 0xEE24   # the reset entry

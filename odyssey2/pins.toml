@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned entry points of the Odyssey2 / Videopac G7000 BIOS (the 1 KiB internal ROM of the 8048): the vectors and the routines games call by address.
+# Addresses and names come from public documentation. The 8048 has no call table: a game executes
+# `call <address>` or `jmp <address>`, so every pin is a [[symbol]] that must sit exactly at its address. romfix pin-check reads the label list
+# the Macroassembler AS writes (the NoICE .noi file; no ELF exists for this arch). G7400-only routines (0x27D-0x2AB) are not pinned: this image is
+# the G7000-model BIOS, and the emulator core cannot select the Videopac+ model for an open image.
+
+[[symbol]]
+name = "reset"
+address = 0x000
+
+[[symbol]]
+name = "ext_int"
+address = 0x003
+
+[[symbol]]
+name = "timer_int"
+address = 0x007
+
+[[symbol]]
+name = "irq"
+address = 0x009
+
+[[symbol]]
+name = "irqend"
+address = 0x014
+
+[[symbol]]
+name = "vsyncirq"
+address = 0x01A
+
+[[symbol]]
+name = "soundirq"
+address = 0x044
+
+[[symbol]]
+name = "parsesnd"
+address = 0x04B
+
+[[symbol]]
+name = "vdcenable"
+address = 0x0E7
+
+[[symbol]]
+name = "extramenable"
+address = 0x0EC
+
+[[symbol]]
+name = "init"
+address = 0x0F1
+
+[[symbol]]
+name = "gfxoff"
+address = 0x11C
+
+[[symbol]]
+name = "gfxon"
+address = 0x127
+
+[[symbol]]
+name = "tableend"
+address = 0x132
+
+[[symbol]]
+name = "waitforkey"
+address = 0x13D
+
+[[symbol]]
+name = "calcchar23"
+address = 0x14B
+
+[[symbol]]
+name = "clearchar"
+address = 0x16B
+
+[[symbol]]
+name = "waitvsync"
+address = 0x176
+
+[[symbol]]
+name = "tablebcdbyte"
+address = 0x17C
+
+[[symbol]]
+name = "tableprintchar"
+address = 0x197
+
+[[symbol]]
+name = "playsound"
+address = 0x1A2
+
+[[symbol]]
+name = "doclock"
+address = 0x1B0
+
+[[symbol]]
+name = "tablebcdnibble"
+address = 0x229
+
+[[symbol]]
+name = "tablechar23"
+address = 0x22C
+
+[[symbol]]
+name = "tableput2"
+address = 0x235
+
+[[symbol]]
+name = "initclock"
+address = 0x23A
+
+[[symbol]]
+name = "putchar23"
+address = 0x261
+
+[[symbol]]
+name = "bittest"
+address = 0x26A
+
+[[symbol]]
+name = "bitclear"
+address = 0x280
+
+[[symbol]]
+name = "bitset"
+address = 0x28A
+
+[[symbol]]
+name = "random"
+address = 0x293
+
+[[symbol]]
+name = "nibblemixer"
+address = 0x2A4
+
+[[symbol]]
+name = "plusselectgame"
+address = 0x2C2
+
+[[symbol]]
+name = "selectgame"
+address = 0x2C3
+
+[[symbol]]
+name = "bank02"
+address = 0x37F
+
+[[symbol]]
+name = "bank01"
+address = 0x383
+
+[[symbol]]
+name = "bank0"
+address = 0x387
+
+[[symbol]]
+name = "bank3"
+address = 0x38B
+
+[[symbol]]
+name = "getjoystick"
+address = 0x38F
+
+[[symbol]]
+name = "decodejoystick"
+address = 0x3B1
+
+[[symbol]]
+name = "divide"
+address = 0x3CF
+
+[[symbol]]
+name = "multiply"
+address = 0x3DD
+
+[[symbol]]
+name = "printchar"
+address = 0x3EA

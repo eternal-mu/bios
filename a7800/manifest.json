@@ -1,0 +1,28 @@
+{
+  "bios": "a7800",
+  "images": [
+    {
+      "file": "a7800-ntsc.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "us",
+      "sha256": "29c0f22db62c6a287c805e0a4c8bc45313f4d9cb31655ef79f541a0b45da801e",
+      "size": 4096,
+      "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+      "system": "a7800"
+    },
+    {
+      "file": "a7800-pal.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "eu",
+      "sha256": "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef",
+      "size": 16384,
+      "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+      "system": "a7800"
+    }
+  ],
+  "licence": "MPL-2.0 AND OFL-1.1",
+  "schema_version": 1,
+  "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+  "title": "Atari 7800 system BIOS (6502)",
+  "version": "0.1.7"
+}

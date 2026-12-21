@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+# Each BIOS's version and the sha256 of its prebuilt images, as last recorded. tools/release/release.py `versions check` (run by check.sh)
+# fails when the bytes change and the version does not, or the version changes and the bytes do not. Do not edit by hand:
+# bump [bios] version in bios.toml, rebuild, then run `python3 tools/release/release.py versions update`.
+
+[a5200]
+version = "1.0.5"
+
+[a5200.sha256]
+"5200.bin" = "97ab1b3dbea6ef7b0c9a317bd02095da254d85af816e818d7a52fe53295b7adb"
+
+[a7800]
+version = "0.1.7"
+
+[a7800.sha256]
+"a7800-ntsc.bin" = "29c0f22db62c6a287c805e0a4c8bc45313f4d9cb31655ef79f541a0b45da801e"
+"a7800-pal.bin" = "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef"
+
+[coleco]
+version = "1.0.4"
+
+[coleco.sha256]
+"colecovision.bin" = "106e90b90738f5d4ae6318381fae71d6ea71fe68ba504e748380b3ef73571378"
+
+[fds]
+version = "0.1.16"
+
+[fds.sha256]
+"disksys.bin" = "030fc59e741670756b25f62b58147127c94611ed3a481389cd0ca1b1784b8ea9"
+
+[lynx]
+version = "1.0.1"
+
+[lynx.sha256]
+"lynxboot.bin" = "6f927892a2c3e80c57d4a3b910d4542a5ebbfe6ed13a1df97eccaa05a605122d"
+
+[neogeo]
+version = "1.0.12"
+
+[neogeo.sha256]
+"aes-as.bin" = "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1"
+"aes-jp.bin" = "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1"
+"aes-us.bin" = "9592c37be6025d7cea73896cb9047fddab0293dcb0afd6c8738aff74c1fb5e82"
+"aes.bin" = "bd4775795c0f7b14415c8242468479aee01acd43d97b4bc7248abf96527d7b61"
+"mvs-as.bin" = "3ef143465ef36ec80c42a017b27a94dcc070170be0cd874b2d38f7eb512350a2"
+"mvs-jp.bin" = "2f1f2c69f67677d405af4e637afba884cd5be2fcc3497dd49e8d7e5da5d4dd05"
+"mvs-us.bin" = "7235de77c0378c146b8a3f2fe13ebc49c9a3a81281b8855cac4d37a92b7b99c4"
+"mvs.bin" = "47a13662369fd4e97d8e7559a24eb4a0f631f10cc1882e0d79db052676f14de9"
+"sfix.bin" = "bbaecd91ccde96584f099f9bcc53a992676ac77a14c01d43eb83ebad24c4f9d6"
+"sm1.bin" = "73208a77b2a727764b72f0fa1204f13810ffeea61745327fa238f92efa3e56ee"
+
+[odyssey2]
+version = "1.0.1"
+
+[odyssey2.sha256]
+"o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"

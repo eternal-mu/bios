@@ -1,0 +1,100 @@
+{
+  "bios": "neogeo",
+  "images": [
+    {
+      "file": "mvs.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "eu",
+      "sha256": "47a13662369fd4e97d8e7559a24eb4a0f631f10cc1882e0d79db052676f14de9",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs"
+    },
+    {
+      "file": "mvs-us.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "us",
+      "sha256": "7235de77c0378c146b8a3f2fe13ebc49c9a3a81281b8855cac4d37a92b7b99c4",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs"
+    },
+    {
+      "file": "mvs-jp.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "jp",
+      "sha256": "2f1f2c69f67677d405af4e637afba884cd5be2fcc3497dd49e8d7e5da5d4dd05",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs"
+    },
+    {
+      "file": "mvs-as.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "as",
+      "sha256": "3ef143465ef36ec80c42a017b27a94dcc070170be0cd874b2d38f7eb512350a2",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs"
+    },
+    {
+      "file": "aes.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "eu",
+      "sha256": "bd4775795c0f7b14415c8242468479aee01acd43d97b4bc7248abf96527d7b61",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "aes"
+    },
+    {
+      "file": "aes-us.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "us",
+      "sha256": "9592c37be6025d7cea73896cb9047fddab0293dcb0afd6c8738aff74c1fb5e82",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "aes"
+    },
+    {
+      "file": "aes-jp.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "jp",
+      "sha256": "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "aes"
+    },
+    {
+      "file": "aes-as.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "as",
+      "sha256": "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "aes"
+    },
+    {
+      "file": "sfix.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "",
+      "sha256": "bbaecd91ccde96584f099f9bcc53a992676ac77a14c01d43eb83ebad24c4f9d6",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs+aes"
+    },
+    {
+      "file": "sm1.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "",
+      "sha256": "73208a77b2a727764b72f0fa1204f13810ffeea61745327fa238f92efa3e56ee",
+      "size": 131072,
+      "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+      "system": "mvs"
+    }
+  ],
+  "licence": "MPL-2.0 AND OFL-1.1",
+  "schema_version": 1,
+  "sources_sha256": "4b129e18a7e7dfe8dfa5b3c8e63e44f66df07b56825b11dc4f9ab57c3f300fd8",
+  "title": "Neo Geo (MVS and AES), 68000 side",
+  "version": "1.0.12"
+}

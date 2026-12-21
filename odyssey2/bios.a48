@@ -1,0 +1,787 @@
+; SPDX-License-Identifier: MPL-2.0
+; The open Odyssey2 / Videopac G7000 BIOS: the 1 KiB internal ROM of the 8048, written from public documentation only
+; Nothing here comes from a BIOS image.
+; Every label in pins.toml sits at its pinned address (romfix pin-check). Notation: "rb0" is the BIOS's register bank (interrupts), "rb1" the program's.
+        cpu     8048
+        ifndef  LOOSE
+LOOSE   equ     0
+        endif
+        listing off
+
+; `at` places code at a pinned address and refuses to run into the previous routine.
+at      macro   addr
+        if      $>addr
+        if      LOOSE
+        message "overrun before addr by \{$-addr}"
+        else
+        fatal   "overlap before addr"
+        endif
+        endif
+        org     addr
+        endm
+
+VDCCTL  equ     0A0h            ; VDC control: bit 5 foreground, bit 3 grid, bit 7 grid fill
+VDCSTAT equ     0A1h            ; VDC status: bit 3 = vertical blank
+VDCCOL  equ     0A2h            ; collision register
+SND     equ     0A7h            ; sound shift register A7-A9, control AA
+SNDCTL  equ     0AAh
+COLL    equ     3Dh             ; iram: collision copy, frame counter / clock flags, irq control
+FRAME   equ     3Eh
+IRQCTL  equ     3Fh
+
+; ---- vectors and the interrupt path -------------------------------------------------------------------------------------------------------------
+        org     000h
+reset:  jmp     0400h
+        at      003h
+ext_int: jmp    0402h
+        at      007h
+timer_int: jmp  0404h
+
+        at      009h
+irq:    sel     rb0
+        mov     r5,a                ; A
+        in      a,p1
+        mov     r6,a                ; P1
+        call    vdcenable
+        mov     r0,#VDCSTAT
+        movx    a,@r0
+        jb3     tovsync             ; vertical blank: the cartridge's hook at 406h
+        at      014h
+irqend: mov     a,r6
+        outl    p1,a
+        mov     a,r5
+        retr
+tovsync: jmp    0406h
+
+        at      01Ah
+vsyncirq:
+        in      a,p2                ; two reads of P2 whose result is dropped: the interrupt path takes 4 machine cycles longer, the figure the
+        in      a,p2                ; cartridges' timing loops were written against
+        clr     f1
+        cpl     f1                  ; F1 set: waitvsync sees it
+        mov     r0,#VDCCOL
+        movx    a,@r0
+        mov     r0,#COLL
+        mov     @r0,a
+        inc     r0                  ; FRAME
+        inc     @r0
+        mov     a,@r0
+        anl     a,#3Fh
+        add     a,#0C4h             ; carry: the count reached 60
+        mov     a,@r0
+        jnc     vs_st
+        anl     a,#0C0h             ; back to 0, the two flag bits kept
+        nop
+        mov     @r0,a
+vs_st:  inc     r0                  ; IRQCTL
+        mov     a,@r0
+        jb7     vs_tbl
+vs_snd: jb6     vs_s
+        mov     a,r6                ; the common tail of irqend, repeated so the quiet frame takes no jump
+        outl    p1,a
+        mov     a,r5
+        retr
+vs_tbl: call    tcopy               ; clears bit 7 of the control byte; then on with the sound test
+        mov     r0,#FRAME
+        jmp     vs_st
+ps_jmp: mov     a,r2                ; a jump event: continue with the event at the parameter (falls into soundirq)
+        mov     r4,a
+
+; ---- sound player: soundirq reads one event (command, parameter) from page 3, parsesnd acts on it ------------------------------------------------
+        at      044h
+soundirq:
+        mov     a,r4
+        movp3   a,@a
+        mov     r1,a                ; command
+        inc     r4
+        mov     a,r4
+        movp3   a,@a
+        mov     r2,a                ; parameter
+parsesnd:
+        mov     a,r1
+        jb7     ps_tj
+        jb6     ps_ctrl
+        jb5     ps_sil
+        jb4     ps_jmp
+ps_fin: mov     r0,#IRQCTL          ; stop: the tune is over
+        mov     a,@r0
+        anl     a,#0BFh
+        mov     @r0,a
+        jmp     irqend
+ps_sil: mov     r0,#SNDCTL          ; silence ends a tune: the control register off, and a frame (the low nibble) later the stop event
+        clr     a
+        movx    @r0,a
+        mov     a,r1
+        anl     a,#0Fh
+        mov     r3,a
+        mov     r4,#tones&0FFh      ; the stop event that is the table's first byte
+        nop                         ; pads the silence event to the 96 machine cycles of the vertical-blank service
+        jmp     irqend
+        at      069h
+ps_tj:  jmp     ps_tone
+vs_s:   djnz    r3,irqend           ; a tune is counting its frames
+        jmp     040Ah               ; time for the next event: the cartridge's hook, which continues at soundirq
+        at      073h
+ps_ctrl:
+        anl     a,#3Fh              ; frames to wait: the low six bits
+        mov     r3,a
+ps_cs:  mov     r0,#SNDCTL          ; at 076h: the tail a cartridge's own sound hook jumps to with R2 = the control byte (R4 = the next event)
+        mov     a,r2
+        movx    @r0,a
+        inc     r4
+        jmp     irqend
+
+; the held-key result of the key scan (FF when none)
+ks_hld: mov     a,r7
+        orl     a,#0C0h
+        jmp     ks_out
+
+gfxend: nop                         ; one cycle: where the first vertical-blank interrupt after a scan lands
+        sel     rb1
+        en      i
+        ret
+
+; ---- register-copy table: the vertical-blank copy of external RAM $7F downward into the VDC ---------------------------------------------------
+        at      089h
+tcopy:  mov     r0,#IRQCTL
+        mov     a,@r0
+        anl     a,#7Fh
+        mov     @r0,a               ; table no longer active
+        mov     r1,#VDCCTL
+        clr     a
+        movx    @r1,a               ; foreground and grid off for the copy
+        orl     p1,#40h
+        anl     p1,#0E7h            ; copy mode: read RAM, write VDC
+        mov     r0,#7Fh
+tc_blk: movx    a,@r0               ; count
+        jz      tc_end
+        mov     r2,a
+        dec     r0
+        movx    a,@r0               ; first VDC register
+        mov     r1,a
+tc_cp:  dec     r0
+        movx    a,@r0
+        movx    @r1,a
+        inc     r1
+        djnz    r2,tc_cp
+        dec     r0
+        jmp     tc_blk
+tc_end: mov     r1,#VDCCTL
+        mov     a,#28h
+        movx    @r1,a
+        jmp     vdcenable
+
+; ---- keyboard scan (also called by waitforkey): A = new key, key|C0 = still held, FF = none -------------------------------------------------
+        at      0B0h
+keyscan:
+        dis     i
+        sel     rb0
+        in      a,p1
+        mov     r6,a                ; P1 saved in R6: R4 is the sound pointer a cartridge hook reads
+        orl     p1,#18h
+        anl     p1,#0FBh            ; scanner on the bus
+        clr     a
+        mov     r1,a                ; row
+        mov     r2,#6
+ks_row: mov     a,r1
+        outl    p2,a
+        in      a,p2
+        jb4     ks_nx               ; bit 4 set: no key in this row
+        mov     r0,a                ; the reading
+        swap    a
+        rr      a
+        cpl     a
+        anl     a,#7                ; column
+        xch     a,r1                ; a = row
+        swap    a
+        rr      a
+        orl     a,r1
+        mov     r3,a                ; key number = row * 8 + column
+        mov     r2,#48
+ks_deb: in      a,p2
+        xrl     a,r0
+        jnz     ks_hld
+        djnz    r2,ks_deb
+        mov     a,r3
+        xch     a,r7
+        xrl     a,r7
+        jz      ks_hld
+        mov     a,r7                ; a new key
+ks_out: xch     a,r6
+        outl    p1,a
+        xch     a,r6
+        jmp     gfxend
+ks_nx:  inc     r1
+        djnz    r2,ks_row
+        mov     r7,#0FFh
+        jmp     ks_hld
+
+; ---- bus selects ------------------------------------------------------------------------------------------------------------------------------
+        at      0E7h
+vdcenable:
+        orl     p1,#98h
+        anl     p1,#0B7h
+        ret
+        at      0ECh
+extramenable:
+        orl     p1,#88h
+        anl     p1,#0EFh
+        ret
+
+; ---- init: VDC, RAM and the interrupt state as the cartridge finds them ----------------------------------------------------------------------
+        at      0F1h
+init:   sel     rb1
+        orl     p1,#98h             ; vdcenable, inline: the same two writes to P1, four cycles cheaper
+        anl     p1,#0B7h
+        mov     r0,#20h
+        mov     r1,#20h
+        clr     a
+in_ir:  mov     @r0,a
+        inc     r0
+        djnz    r1,in_ir
+        call    extramenable
+        mov     r0,#0FFh
+in_xr:  movx    @r0,a
+        djnz    r0,in_xr
+        movx    @r0,a
+        call    vdcenable
+        call    gfxoff
+        mov     r0,#0FFh
+        mov     r1,#80h
+in_vh:  movx    @r0,a               ; the upper half of the VDC image: 0
+        dec     r0
+        djnz    r1,in_vh
+        mov     a,#0F8h
+in_vl:  movx    @r0,a               ; the lower half: F8
+        djnz    r0,in_vl
+        movx    @r0,a
+        call    gfxon
+        ret
+        at      11Ch
+gfxoff: sel     rb0
+        mov     r0,#VDCCTL
+        clr     a
+        movx    @r0,a
+        sel     rb1
+        nop                         ; three cycles and a jump to the return: five machine cycles
+        nop
+        nop
+        jmp     rts
+        at      127h
+gfxon:  sel     rb0
+        mov     r0,#VDCCTL
+        mov     a,#28h
+        movx    @r0,a
+        jmp     gfxend              ; the common end of gfxon and the key scan
+
+; ---- register-copy table builders ------------------------------------------------------------------------------------------------------------
+        at      132h
+tableend:
+        clr     a
+        movx    @r0,a               ; end marker
+tabact: mov     r0,#IRQCTL
+        mov     a,@r0
+        orl     a,#80h
+        mov     @r0,a
+        jmp     vdcenable
+        at      13Dh
+waitforkey:
+        call    waitvsync
+        call    keyscan
+        jb7     waitforkey
+        mov     a,#56h
+        call    playsound
+        sel     rb0
+        mov     a,r7
+        sel     rb1
+        ret
+
+; ---- characters ---------------------------------------------------------------------------------------------------------------------------------
+        at      14Bh
+calcchar23:
+        mov     a,r5
+        clr     c
+        rlc     a
+        rlc     a
+        rlc     a                   ; char number rotated left three through the carry; carry = old bit 5
+        mov     r5,a
+        mov     a,r6
+        anl     a,#0FEh
+        mov     r6,a
+        clr     a
+        rlc     a                   ; the carry as bit 0
+        orl     a,r6
+        mov     r6,a
+        mov     a,r4
+        clr     c
+        rrc     a
+        cpl     a
+        inc     a                   ; -(Y / 2)
+        add     a,r5
+        mov     r5,a
+        clr     a
+        rlc     a                   ; the carry of that sum: bit 0 of R6 flips when there is none
+        xrl     a,r6
+        xrl     a,#1
+        mov     r6,a
+        nop                         ; four cycles: the same 35 for every character
+        nop
+        nop
+        nop
+        ret
+        at      16Bh
+clearchar:
+        mov     r0,#10h
+        mov     r2,#30h
+        mov     a,#0F8h
+cl_lp:  movx    @r0,a
+        inc     r0
+        djnz    r2,cl_lp
+rts:    ret
+        at      176h
+waitvsync:
+        clr     f1
+        en      i
+wv_lp:  jf1     rts
+        jmp     wv_lp
+
+; ---- table-building character output (RAM is selected by the caller) ----------------------------------------------------------------------------
+        at      17Ch
+tablebcdbyte:
+        mov     r2,a
+        call    extramenable
+        mov     r0,#7Fh
+        mov     a,#8                ; one block: eight bytes from the pointer in R1
+        movx    @r0,a
+        dec     r0
+        mov     a,r1
+        movx    @r0,a
+        dec     r0
+        mov     a,r2
+        swap    a
+        anl     a,#0Fh
+        mov     r5,a
+        call    tableprintchar
+        mov     a,r2
+        anl     a,#0Fh
+        mov     r5,a
+        call    tableprintchar
+        jmp     tableend
+        at      197h
+tableprintchar:
+        mov     a,r4
+        movx    @r0,a
+        dec     r0
+        mov     a,r3
+        movx    @r0,a
+        dec     r0
+        add     a,#8
+        mov     r3,a
+        jmp     tablechar23
+
+; ---- sound start --------------------------------------------------------------------------------------------------------------------------------
+        at      1A2h
+playsound:
+        sel     rb0
+        mov     r4,a
+        mov     r3,#1
+        mov     r0,#IRQCTL
+        mov     a,@r0
+        orl     a,#40h
+        mov     @r0,a
+        sel     rb1
+        nop                         ; two cycles
+        nop
+        ret
+
+; ---- the clock: once a second (frame 59, not stopped) step the BCD cells at external RAM $01 (minutes) and $02 (seconds), then rebuild the four digits ----
+        at      1B0h
+doclock:
+        mov     r0,#FRAME
+        mov     a,@r0
+        anl     a,#0BFh             ; bit 6 = direction, not part of the test
+        xrl     a,#3Bh              ; frame 59 and not stopped
+        jz      dc_act
+        jmp     vdcenable           ; not the frame: just give the bus back
+dc_act: call    extramenable
+        mov     r1,#2
+        movx    a,@r1               ; seconds
+        mov     r2,a
+        mov     a,@r0
+        jb6     dc_up
+        mov     a,r2                ; counting down
+        jz      dc_bor
+        add     a,#99h              ; BCD minus one
+        da      a
+        movx    @r1,a
+        jmp     dc_tab
+dc_bor: dec     r1
+        movx    a,@r1               ; borrow from the minutes
+        jz      dc_stp              ; the tick after 0:00 reached: stop, nothing else
+        mov     r2,a
+        inc     r1
+        mov     a,#59h
+        movx    @r1,a               ; the seconds first,
+        dec     r1
+        mov     a,r2
+        add     a,#99h
+        da      a
+        movx    @r1,a               ; then the minutes
+        jmp     dc_tab
+dc_stp: mov     a,@r0
+        orl     a,#80h
+        mov     @r0,a
+        jmp     vdcenable
+dc_up:  mov     a,r2                ; counting up
+        add     a,#1
+        da      a
+        mov     r2,a
+        xrl     a,#60h
+        jz      dc_sc               ; 60 seconds: back to 0, minutes + 1
+        mov     a,r2
+        movx    @r1,a
+        jmp     dc_tab
+dc_sc:  movx    @r1,a
+        dec     r1
+        movx    a,@r1
+        add     a,#1
+        da      a
+        mov     r2,a
+        xrl     a,#60h
+        jz      dc_mw               ; 60 minutes: back to 0
+        mov     a,r2
+dc_mw:  movx    @r1,a
+dc_tab: mov     r0,#7Fh             ; the table: four blocks of two bytes, one per digit
+        mov     r1,#1
+        movx    a,@r1
+        swap    a
+        mov     r2,#42h
+        call    dc_dig
+        mov     r1,#1
+        movx    a,@r1
+        mov     r2,#52h
+        call    dc_dig
+        mov     r1,#2
+        movx    a,@r1
+        swap    a
+        mov     r2,#56h
+        call    dc_dig
+        mov     r1,#2
+        movx    a,@r1
+        mov     r2,#4Ah
+        call    dc_dig
+        jmp     tableend
+dc_dig: mov     r5,a                ; one digit: count 2, the cell address (R2), then the character pair
+        call    tableput2
+        mov     a,r2
+        movx    @r0,a
+        dec     r0
+        mov     a,r5
+        jmp     tablebcdnibble
+
+; ---- table digit builders -----------------------------------------------------------------------------------------------------------------------
+        at      229h
+tablebcdnibble:
+        anl     a,#0Fh
+        mov     r5,a
+tablechar23:
+        call    calcchar23
+        mov     a,r5
+        movx    @r0,a
+        dec     r0
+        mov     a,r6
+        movx    @r0,a
+        dec     r0
+        ret
+        at      235h
+tableput2:
+        mov     a,#2
+        movx    @r0,a
+        dec     r0
+        ret
+
+; ---- clock set-up: quads 0 and 1 are "0 0 : 0 0", positioned at X (R3) and Y (R4), colour R6 -------------------------------------------------------
+        at      23Ah
+initclock:
+        mov     r0,#40h
+        mov     r1,#50h
+        mov     a,r4
+        movx    @r0,a
+        movx    @r1,a               ; Y of both quads
+        inc     r0
+        inc     r1
+        mov     a,r3
+        movx    @r0,a
+        add     a,#8
+        movx    @r1,a               ; X of both quads
+        mov     r0,#46h
+        mov     r5,#10
+        call    putchar23           ; the colon
+        mov     r0,#4Eh
+        mov     r5,#12
+        call    putchar23           ; the cells that stay blank
+        mov     r0,#5Ah
+        mov     r5,#12
+        call    putchar23
+        mov     r0,#5Eh
+        mov     r5,#12
+        jmp     putchar23
+
+        at      261h
+putchar23:
+        call    calcchar23
+        mov     a,r5
+        movx    @r0,a
+        inc     r0
+        mov     a,r6
+        movx    @r0,a
+        inc     r0
+        ret
+
+; ---- bit fields (stub) ----
+        at      26Ah
+bittest:
+        mov     r2,a
+        anl     a,#7
+        xch     a,r2                ; R2 = (n mod 8), A = n
+        dec     a
+        swap    a
+        rl      a
+        anl     a,#1Fh
+        cpl     a
+        add     a,r1
+        mov     r1,a                ; the byte: R1 - 1 - ((n - 1) / 8)
+        mov     a,#80h
+bt_l:   rl      a
+        djnz    r2,bt_l
+        mov     r2,a                ; the mask: 1 << ((n - 1) mod 8)
+        movx    a,@r1
+        anl     a,r2                ; the bit as it was: zero or the mask
+        clr     c
+        ret
+        at      280h
+bitclear:
+        call    bittest
+        jz      bc_r                ; already clear: nothing to write
+        mov     r2,a
+        movx    a,@r1
+        xrl     a,r2
+        movx    @r1,a
+        mov     a,r2
+bc_r:   ret
+        at      28Ah
+bitset: call    bittest
+        xrl     a,r2
+        mov     r2,a
+        jmp     bs_x
+        at      293h
+random: jmp     rd_x
+        at      295h
+bs_x:   movx    a,@r1
+        xrl     a,r2
+        movx    @r1,a
+        mov     a,r2
+        jnz     bs_0
+        cpl     a                   ; the bit was set: nonzero
+        ret
+bs_0:   clr     a
+        ret
+        at      2A4h
+nibblemixer:
+        mov     a,r5
+        add     a,#0B3h
+        movp    a,@a
+        mov     r3,a
+        add     a,r7
+        jnc     nm_ok
+        inc     r5
+        jmp     nibblemixer
+nm_ok:  mov     a,r3
+        ret
+        at      2B3h
+mixtab: db      15,14,13,2,10,5,11,3,6,12,9,1,4,8,7
+        at      2C2h
+plusselectgame: nop
+selectgame:
+        mov     r7,#0FFh            ; in whichever register bank the caller is in: from reset that is the scan's held-key cell, from bank 1 it is the program's R7
+        call    init
+        clr     c
+        cpl     c
+        mov     a,#4Ah
+        call    playsound
+        call    waitforkey
+        mov     r1,a
+        call    clearchar
+        call    gfxon
+        nop                         ; one cycle: the hand-off comes 312 machine cycles after the key is taken
+        mov     r3,#80h             ; what the hand-off state keeps in the program's registers and the stack's first slot (fixed constants; not
+        mov     r4,#70h             ; computed from anything here)
+        mov     r5,#58h
+        mov     r6,#1Ah             ; R7 is not touched: a program finds what it entered with
+        mov     r0,#8
+        mov     a,#0EFh
+        mov     @r0,a
+        mov     r0,#40h
+        mov     a,r1
+        jmp     0408h
+rd_x:   mov     a,t
+        mov     r4,a
+        anl     a,#0Fh
+        mov     r5,a
+        call    nibblemixer
+        mov     a,r3
+        xch     a,r2
+        mov     r7,a
+        mov     a,r4
+        swap    a
+        anl     a,#0Fh
+        mov     r5,a
+        call    nibblemixer
+        mov     a,r3
+        ret
+
+; ---- tones (three shift-register bytes and the control byte, 4 bytes each: only the control byte is heard) and tunes (events of command, parameter; the pointers
+; are fixed). The tone player and the closing stop event sit in the room the short tone table leaves.
+        at      300h
+tones:  db      00h,0AAh,0AAh,0A8h    ; 00: a tone (the first byte is also a stop event, for a program that plays pointer 00)
+        db      55h,55h,55h,0A8h      ; 04: the tone that ends the prompt tune, so a program finds the shift register at 55 55 55 once it is silent
+ps_tone:
+        mov     r0,#SNDCTL
+        clr     a
+        movx    @r0,a               ; control off
+        mov     r0,#SND
+        mov     r3,#2               ; four bytes in two passes of two: A7, A8, A9 and the control byte
+ps_t4:  mov     a,r2
+        movp3   a,@a
+        movx    @r0,a
+        inc     r2
+        inc     r0
+        mov     a,r2
+        movp3   a,@a
+        movx    @r0,a
+        inc     r2
+        inc     r0
+        djnz    r3,ps_t4
+        nop                         ; three nops pad the tone start to the 131 machine cycles of the vertical-blank service
+        nop
+        nop
+        mov     a,r1
+        anl     a,#7Fh              ; frames to wait: the low seven bits
+        mov     r3,a
+        inc     r4
+        jmp     irqend
+        at      328h
+tune28: db      90h,00h, 94h,00h, 21h,00h
+tune2E: db      56h,9Fh, 53h,9Dh, 50h,9Bh, 4Dh,99h, 4Ah,97h, 47h,95h, 21h,00h
+tune3C: db      92h,00h, 4Ah,0A5h, 52h,0A9h, 4Ah,0A5h, 52h,0A9h, 4Ah,0A5h, 21h,00h
+tune4A: db      85h,00h, 85h,00h, 85h,00h, 85h,00h, 85h,04h, 21h,00h
+tune56: db      82h,00h, 21h,00h
+tune5A: db      8Ah,00h, 21h,00h
+tune5E: db      85h,00h, 85h,00h, 85h,00h, 85h,00h, 85h,04h, 21h,00h
+tune6A: db      44h,9Fh, 4Dh,9Bh, 48h,97h, 44h,93h, 42h,91h, 21h,00h
+dectab: db      3,4,5,2,0,6,1,0,7     ; at 376h: direction codes for decodejoystick
+
+; ---- the bank switches: change P1 bits 0-1, then the cartridge's start hook in the new bank --------------------------------------------------
+        at      37Fh
+bank02: anl     p1,#0FEh
+        jmp     0408h
+bank01: anl     p1,#0FDh
+        jmp     0408h
+bank0:  anl     p1,#0FCh
+        jmp     0408h
+bank3:  orl     p1,#3
+        jmp     0408h
+
+; ---- joystick -------------------------------------------------------------------------------------------------------------------------------
+        at      38Fh
+getjoystick:
+        in      a,p1
+        mov     r0,a
+        orl     p1,#18h
+        anl     p1,#0DBh
+        mov     a,r1
+        outl    p2,a
+        ins     a,bus
+        mov     r1,a
+        mov     a,r0
+        outl    p1,a
+        mov     r2,#0
+        mov     a,r1
+        jb1     gj_1
+        inc     r2
+gj_1:   jb3     gj_2
+        dec     r2
+gj_2:   mov     r3,#0
+        jb2     gj_3
+        inc     r3
+gj_3:   jb0     gj_4
+        dec     r3
+gj_4:   clr     f0
+        jb4     gj_5
+        cpl     f0
+gj_5:   ret
+        at      3B1h
+decodejoystick:
+        mov     a,r2
+        inc     a
+        mov     r0,a
+        add     a,#0FDh
+        jc      dj_0
+        mov     a,r3
+        inc     a
+        mov     r1,a
+        add     a,#0FDh
+        jc      dj_0
+        mov     a,r0
+        add     a,r0
+        add     a,r0
+        add     a,r1
+        add     a,#dectab&0FFh
+        movp3   a,@a
+        mov     r1,a
+        clr     a
+        ret
+dj_0:   mov     r1,#0
+        ret
+        at      3CFh
+divide: mov     a,r3
+        cpl     a
+        inc     a
+        mov     r6,a
+        mov     r4,#0FFh
+        mov     a,r2
+dv_lp:  inc     r4
+        mov     r5,a
+        add     a,r6
+        jc      dv_lp
+        mov     a,r5
+        ret
+        at      3DDh
+multiply:
+        mov     a,r2
+        jz      mu_x
+        mov     a,r3
+        jz      mu_x
+        clr     a
+mu_lp:  add     a,r3
+        djnz    r2,mu_lp
+mu_x:   ret
+        at      3EAh
+printchar:
+        mov     a,r4
+        movx    @r0,a
+        inc     r0
+        mov     a,r0
+        add     a,#0C0h
+        jnc     pc_x
+        mov     a,r0
+        anl     a,#0Fh
+        dec     a
+        jnz     pc_s
+pc_x:   mov     a,r3
+        movx    @r0,a
+        add     a,#8
+        mov     r3,a
+pc_s:   inc     r0
+        jmp     putchar23
+        end

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of the Intellivision test carts as the FreeIntv core exposes it: system memory is the whole 64 K-word array, one 32-bit little-endian
+# integer per word address, so the block at $0500 in cartridge RAM is at byte offset 4 * $0500 = 5120. Word 0: stage (1 = the cart was entered,
+# 3 = the Executive call returned); word 1 counts frames. Format: tools/emuboot/generic.py. Plan only: no cart builds yet.
+[probe]
+offset = 5120
+frames = 240
+size = 8
+handoff = { at = 0, min = 1 }
+pass = { at = 0, equals = "03000000" }
+ticks = { at = 4, size = 1, endian = "little" }
