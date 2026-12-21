@@ -1,0 +1,42 @@
+<!doctype html><!-- SPDX-License-Identifier: MPL-2.0 --><meta charset="utf-8"><title>reliaBIOS boot jingles</title>
+<style>@font-face{font-family:'WM rbsans';src:url(../fonts/rbsans.woff2) format('woff2');font-weight:600;font-display:block}
+:root{--light:#1F8138;--dark:#23913F;--glow:#54CC71;--bg0:#0A2010;--pri:#23913F;--acc:#7CFC9A;--dk:#07110A;--lt:#F1F7F0} body{font:15px system-ui,sans-serif;background:#16181d;color:#e8e6e1;margin:32px}
+img,svg{display:block} .px{image-rendering:pixelated} .mk{filter:url(#mask)} h3{margin:0 0 8px;font-weight:600}
+.wrap{display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:start}
+.boots{position:sticky;top:24px;display:flex;flex-direction:column;gap:16px} .boots figure{margin:0}
+.boots img,.boots svg{width:400px;height:auto;border-radius:8px}
+figcaption{display:block;font-size:13px;color:#bbb;margin:4px 0}
+.opt{background:#1d2026;border-radius:12px;padding:16px 20px;margin-bottom:16px;max-width:640px} .opt p{color:#bbb;margin:0 0 12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.play{font:inherit;color:#e8e6e1;background:none;border:1px solid #444;border-radius:20px;padding:6px 16px;cursor:pointer}
+.play:hover{background:#22252c} .play[aria-pressed=true]{background:#e8e6e1;color:#16181d}
+.play:focus-visible{outline:3px solid #6FE3F2;outline-offset:2px} .note{color:#bbb;font-size:13px;max-width:640px}</style>
+<svg width="0" height="0" style="position:absolute"><filter id="mask" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.1098 0.4588 0.9176 0 0.0275 0.502 0.9216 0.902 0 0.0667 0.2078 0.5647 0.902 0 0.0392 0 0 0 1 0"/></filter></svg>
+<h2>Boot jingles</h2>
+<p class="note">The boot jingle, converge, synced to the Grow animation, in three voicings. Press a voicing to restart its animation with the sound; nothing plays on its own. Retro voicings use only what the chips can play. Source, renderer and playback notes: README.md.</p>
+<div class="wrap"><div class="boots">
+<figure><img id="retro" class="px mk" src="../options/img/B4-k3-mask.png" width="400" alt="Retro Grow animation"><figcaption>Retro Grow</figcaption></figure>
+<figure><svg id="modern" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 448" width="640" height="448"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="64" y2="0"><stop offset="0" stop-color="#23913F"/><stop offset="1" stop-color="#54CC71"/></linearGradient><radialGradient id="bg" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#0A2010"/><stop offset="1" stop-color="#07110A"/></radialGradient><filter id="f" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="3"/></filter></defs><rect width="640" height="448" fill="url(#bg)"/><g opacity="1"><animate attributeName="opacity" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.8500;0.9500;1.0000" values="1;1;0;0" keySplines="0 0 1 1;0.2 0 0 1;0 0 1 1"/><g transform="translate(256.0 84.0) scale(2)"><rect x="4" y="6" width="0" height="12" rx="2" fill="url(#g)"><animate attributeName="width" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.0333;0.2167;1.0000" values="0;0;56;56" keySplines="0 0 1 1;0.05 0.7 0.1 1;0 0 1 1"/></rect><rect x="4" y="26" width="0" height="12" rx="2" fill="url(#g)"><animate attributeName="width" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.0667;0.2500;1.0000" values="0;0;36;36" keySplines="0 0 1 1;0.05 0.7 0.1 1;0 0 1 1"/></rect><rect x="4" y="46" width="0" height="12" rx="2" fill="url(#g)"><animate attributeName="width" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.1000;0.2833;1.0000" values="0;0;14;14" keySplines="0 0 1 1;0.05 0.7 0.1 1;0 0 1 1"/></rect><rect x="46" y="46" width="0" height="12" rx="2" fill="url(#g)"><animate attributeName="width" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.1333;0.3167;1.0000" values="0;0;14;14" keySplines="0 0 1 1;0.05 0.7 0.1 1;0 0 1 1"/></rect></g><text x="320.0" y="296.0" text-anchor="middle" font-family="'WM rbsans', system-ui, sans-serif" font-size="44" font-weight="600" letter-spacing="1" fill="#F1F7F0" opacity="0">reliaBIOS<animate attributeName="opacity" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.2833;0.4500;1.0000" values="0;0;1;1" keySplines="0 0 1 1;0.2 0 0 1;0 0 1 1"/><animate attributeName="y" dur="3.0s" repeatCount="indefinite" calcMode="spline" keyTimes="0.0000;0.2833;0.4500;1.0000" values="296.0;296.0;286.0;286.0" keySplines="0 0 1 1;0.05 0.7 0.1 1;0 0 1 1"/></text></g></svg><figcaption>Modern Grow</figcaption></figure></div>
+<section id="opts"><article class="opt"><h3>Converge</h3><p>Contrary motion: a high line falls B-A-F#-E while a low line climbs E-F#-A-B, one step per bar; both meet on D in octaves with the word, and an A sparkles in late.</p><div class="btns"><button class="play" data-a="converge-ym2610" data-look="retro" title="Neo Geo: SSG squares, noise and FM"><span aria-hidden="true">▶</span> Retro · YM2610</button><audio id="converge-ym2610" preload="none" src="audio/converge-ym2610.ogg"></audio><button class="play" data-a="converge-sn76489" data-look="retro" title="ColecoVision: 3 squares and noise"><span aria-hidden="true">▶</span> Retro · SN76489</button><audio id="converge-sn76489" preload="none" src="audio/converge-sn76489.ogg"></audio><button class="play" data-a="converge-modern" data-look="modern" title="Soft synth"><span aria-hidden="true">▶</span> Modern</button><audio id="converge-modern" preload="none" src="audio/converge-modern.ogg"></audio></div></article></section></div>
+<script>const BEATS = {"retro": {"bar0": 0.0, "bar1": 0.08, "bar2": 0.16, "bar3": 0.24, "settle": 0.54, "word": 0.6, "word_end": 0.975}, "modern": {"bar0": 0.1, "bar1": 0.2, "bar2": 0.3, "bar3": 0.4, "settle": 0.95, "word": 0.85, "word_end": 1.35}};  // the animation's beats the scores use (render.py)
+const POSTER = "../options/img/B4-k3-mask.png", ANIM = "../options/img/B4-mask.webp";
+const retro = document.getElementById("retro"), modern = document.getElementById("modern");
+let timer = 0, run = 0;
+function rest() { modern.pauseAnimations(); modern.setCurrentTime(1.6); retro.src = POSTER; }
+function stopAll() {
+  clearTimeout(timer);
+  for (const a of document.querySelectorAll("audio")) { a.pause(); a.currentTime = 0; }
+  for (const b of document.querySelectorAll(".play")) b.setAttribute("aria-pressed", "false");
+}
+for (const b of document.querySelectorAll(".play")) b.onclick = () => {
+  const a = document.getElementById(b.dataset.a), was = b.getAttribute("aria-pressed") === "true";
+  stopAll(); rest(); if (was) return;
+  b.setAttribute("aria-pressed", "true");
+  if (b.dataset.look === "retro") retro.src = ANIM + "?r=" + (++run);  // a fresh copy starts at frame 0
+  else { modern.setCurrentTime(0); modern.unpauseAnimations(); }
+  a.currentTime = 0; a.play();
+  timer = setTimeout(() => { b.setAttribute("aria-pressed", "false"); if (b.dataset.look === "retro") retro.src = POSTER; else modern.pauseAnimations(); },
+                     b.dataset.look === "retro" ? 1950 : 2500);
+};
+rest();
+</script>

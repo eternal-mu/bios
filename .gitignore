@@ -1,0 +1,9 @@
+*.o
+*.elf
+__pycache__/
+/out/
+/dist/
+branding/jingles/audio/*.wav
+testcarts/lynx/out/
+# generated at build time (neogeo/build.sh writes it into its temp dir), never committed
+neogeo/eyecatch_data.inc

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: MPL-2.0
+# The emulators the boot checks run, pinned. A pin bump changes frames: re-record the goldens (emuboot.py matrix neogeo --record-goldens) in the same commit.
+# Cores are built from source at the pinned commit and cached by it (CI: actions/cache keyed on `commit`). MAME comes from the Ubuntu 24.04 package.
+
+[geolith]                       # Neo Geo (libretro core; MPL-2.0-licensed host code is ours, the core is BSD-3-Clause)
+repo = "https://github.com/libretro/geolith-libretro.git"
+commit = "b165a0dfbfcb3b048f6da3f61cbeab2cc57f9a43"
+build_dir = "libretro"
+artifact = "libretro/geolith_libretro.so"
+
+[mame]                          # Neo Geo (standalone, headless: -video none -sound none, a Lua script reads the cart's result block)
+package = "mame"
+version = "0.264+dfsg.1-1"      # noble/universe; `runs-on: ubuntu-24.04` in CI
+extra_packages = ["libportaudio2", "libportmidi0", "libsdl2-ttf-2.0-0"]   # user-level extraction only: libraries MAME links that a bare box may lack
+
+[handy]                         # Atari Lynx, off until lynx/ has an image and a test cart
+repo = "https://github.com/libretro/libretro-handy.git"
+commit = "bc55d462f0b2d6b073ea93dc552ebd73cec60fd1"
+build_dir = "."
+artifact = "handy_libretro.so"
+
+[beetle_lynx]                   # Atari Lynx, the other core the BIOS targets
+repo = "https://github.com/libretro/beetle-lynx-libretro.git"
+commit = "fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed"
+build_dir = "."
+artifact = "mednafen_lynx_libretro.so"
+
+[gearcoleco]                    # ColecoVision, off until coleco/ has an image
+repo = "https://github.com/drhelius/Gearcoleco.git"
+commit = "c6412a616329fbf01cc5229d7f88db0a04993bb6"
+build_dir = "platforms/libretro"
+artifact = "platforms/libretro/gearcoleco_libretro.so"
+
+[a5200]                         # Atari 5200 (libretro, from Atari800; GPL-2.0, a test tool only), booted through the state-read path of tools/emuboot (the core has no RAM pointer)
+repo = "https://github.com/libretro/a5200.git"
+commit = "40c6f2f1ad4a3145b328d5baaf010fae6c7e752b"
+build_dir = "."
+artifact = "a5200_libretro.so"
+
+[o2em]                          # Odyssey2 / Videopac (libretro core, Artistic-2.0), off until odyssey2/ has an image. The artifact name is the Makefile default: confirm at the first fetch
+repo = "https://github.com/libretro/libretro-o2em.git"
+commit = "679d6fec04963f6e70a7ec217e3d0ebb1fe472fc"
+build_dir = "."
+artifact = "o2em_libretro.so"
+
+[fceumm]                        # Famicom Disk System (libretro core, GPL-2.0, a test tool only): the FDS BIOS is disksys.rom in the system folder, the disk is inserted at power-on, system RAM is the 2 KiB internal RAM. Off until fds/ has an image
+repo = "https://github.com/libretro/libretro-fceumm.git"
+commit = "fb919fb6fa881aaa6279b765d480220579e5c606"
+build_dir = "."                 # its Makefile includes Makefile.libretro
+artifact = "fceumm_libretro.so"
+
+[mesen_nes]                     # Famicom Disk System, the second core (libretro Mesen, GPL-3.0, a test tool only): the byte-accurate drive model; not in EMUS_FOR yet. The artifact name is the Makefile default: confirm at the first fetch
+repo = "https://github.com/libretro/Mesen.git"
+commit = "db07fcfce64cb09e95b4c61bff39d94c457eeddb"
+build_dir = "Libretro"
+artifact = "Libretro/mesen_libretro.so"
+
+[prosystem]                     # Atari 7800 (libretro ProSystem; GPL-2.0, a test tool only), off until a7800/ has an image. Reads "7800 BIOS (U).rom" / "(E).rom" from the system folder; exposes its 64 KiB memory as system RAM
+repo = "https://github.com/libretro/prosystem-libretro.git"
+commit = "8a88014287c7a01cd568067e5a557d0a2b2a051f"
+build_dir = "."
+artifact = "prosystem_libretro.so"
+
+[freeintv]                      # Intellivision (libretro core, GPL-2.0-or-later headers; a test tool only), off until intv/ has an accepted image and a test cart. Needs exec.bin and grom.bin in the system folder.
+repo = "https://github.com/libretro/FreeIntv.git"
+commit = "23fdc03330c31dc7c866ef216a74baf25e4095e5"
+build_dir = "."
+artifact = "freeintv_libretro.so"   # the Makefile default on unix: confirm at the first fetch

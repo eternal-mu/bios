@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Release
+# Run it from the Actions tab (version input) or push a v*.*.* tag. Both build and publish the same four assets (stable zip, unstable zip, SHA256SUMS, release.json),
+# then tag each BIOS whose version is new as <bios>-v<version> (the v*.*.* trigger does not match those).
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, MAJOR.MINOR.PATCH (moves Unreleased in CHANGELOG.md into it, commits to main and tags)
+        required: true
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install cross toolchains
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh)
+      - name: Install the 8048 assembler (no distro package; pinned build from source)
+        run: build/install-asl.sh
+      # The dispatch path commits to main and pushes a tag with the workflow's own token (contents: write). That works on the public repo
+      # only when no branch rule blocks github-actions from pushing to main; where one does, push the tag from a maintainer's checkout instead
+      # (scripts/release.sh <version>, then the v*.*.* tag trigger below builds and publishes). It is refused while the repository is not public.
+      - name: Dispatch needs the public repo
+        if: github.event_name == 'workflow_dispatch' && github.event.repository.private
+        run: |
+          echo "::error::The dispatch release pushes main and a tag; run it on the public repo, or push the tag from a checkout."
+          exit 1
+      - name: Cut the release (dispatch) - changelog, commit, tag, push
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/release.sh "$INPUT_VERSION"
+          echo "VERSION=$INPUT_VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$INPUT_VERSION" >> "$GITHUB_ENV"
+      - name: Check (tag push)
+        if: github.event_name == 'push'
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          ./check.sh
+      - name: Notes and dist
+        run: |
+          python3 -I tools/release/release.py notes CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+          python3 -I tools/release/release.py dist "$VERSION" --out dist
+      - name: Attest build (needs a public repo or a paid plan)
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$TAG" dist/* --title "reliaBIOS $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+      - name: Tag each BIOS whose version is new (<bios>-v<version>)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --tags --quiet
+          commit="$(git rev-parse "$TAG^{commit}")"
+          for t in $(python3 -I tools/release/release.py bios-tags); do
+            if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then echo "$t already exists"; continue; fi
+            git tag -a "$t" -m "$t" "$commit"
+            git push origin "refs/tags/$t"
+          done

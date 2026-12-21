@@ -1,0 +1,229 @@
+; SPDX-License-Identifier: MPL-2.0
+; odyssey2-calltest: a 1 KiB cartridge (0400h-07FFh, all in memory bank 0 so no SEL MB is needed) booted by tools/emuboot and CI. Written from the public vector and
+; routine documentation alone; no BIOS code, data, logo or text. It shows nothing on screen.
+;
+; What it does. Reset (BIOS jumps to 0400h) -> stage 0 -> either `init` (direct build) or `selectgame` (select build, SELECT=1; the BIOS calls back
+; at 0408h with the key number in A) -> stage 1 -> loads one case from the case block (below) -> stage 2 -> calls or jumps to one BIOS address ->
+; stage 3 -> parks, counting frames. Every register is loaded only after the setup code is done, so the call sees exactly the case's inputs.
+; A call that never returns (selectgame, the bank routines) lands at the 0408h vector again with stage 2 recorded, and counts as "returned".
+; The 8048 has no indirect call, so tools/o2case patches the two bytes of the `call` (or `jmp`) at CALL_SLOT.
+;
+; Stage cells in external RAM (RAM is selected through P1 only for the access, then the VDC is selected again):
+;   10h stage (0 reset, 1 hand-off reached, 2 call started, 3 call returned)   11h frame ticks (wraps)   12h A at the 0408h hook (the key)
+;   13h build (0 direct, 1 select)
+; A host can hook the PCs `entry` (0400h), `start` (0408h, the first arrival is the hand-off) and `case_return` (the instruction after
+; the call) and read the whole 8048 state there; this file does not copy registers out. Interrupts run in register bank 0 (the BIOS's), so the
+; cartridge uses register bank 1 only.
+;
+; Case block at DATA (page 07h; the loader reads it with MOVP, which reads the page the instruction sits in, so loader and block share the page):
+;   +00 ctx: b0 EN I, b1 EN TCNTI, b2 load T and START the timer, b4 carry, b5 F0, b6 F1 (F1 is not reliable with b0: an interrupt may change it)
+;   +01 A   +02..+09 R0..R7 of bank 1   +0A T   +0B n (0..4) iram presets, +0C.. n pairs (address 20h..3Fh, value)
+;   +14 n (0..4) xram presets, +15.. n pairs (address 00h..0Fh or 14h..7Ch, value; 10h-13h are the stage cells)
+        cpu     8048
+        listing off
+
+STAGE   equ     10h
+TICKS   equ     11h
+KEYCELL equ     12h
+BUILDC  equ     13h
+DATA    equ     07C0h
+SLOT    equ     07F0h
+        ifndef  SELECT
+SELECT  equ     0
+        endif
+
+        org     0400h
+entry:  jmp     boot                ; 0400h reset
+        org     0402h
+        jmp     009h                ; 0402h external interrupt: the BIOS's irq
+        org     0404h
+        retr                        ; 0404h timer/counter interrupt (the test enables it only when a case asks)
+        org     0406h
+        jmp     01Ah                ; 0406h vertical blank: the BIOS's vsyncirq
+        org     0408h
+start:  jmp     arrive              ; 0408h after selectgame, after a bank routine
+        org     040Ah
+        jmp     044h                ; 040Ah sound event: the BIOS's soundirq
+
+        org     0410h
+boot:   sel     rb1
+        mov     r0,#STAGE
+        clr     a
+        call    xput                ; stage 0
+        mov     r0,#BUILDC
+        mov     a,#SELECT
+        call    xput
+        if      SELECT
+        jmp     02C3h               ; selectgame; it comes back at 0408h
+        else
+        call    0F1h                ; init
+        clr     a
+        jmp     arrive
+        endif
+
+; arrive: A = the key (select build) or 0. First arrival = hand-off. Second arrival (stage 2) = a case that does not return came back.
+arrive: sel     rb1
+        mov     r2,a
+        mov     r0,#STAGE
+        call    xget
+        xrl     a,#2
+        jnz     first
+        jmp     finish
+first:  mov     r0,#KEYCELL
+        mov     a,r2
+        call    xput
+        mov     r0,#STAGE
+        mov     a,#1
+        call    xput
+        mov     r0,#STAGE
+        mov     a,#2
+        call    xput
+        jmp     loadcase
+
+; xput: [R0] := A in external RAM. xget: A := [R0]. P1 keeps its other bits; bit 7 stays set; the VDC is selected again afterwards.
+xput:   anl     p1,#0EFh
+        orl     p1,#008h
+        movx    @r0,a
+        orl     p1,#010h
+        anl     p1,#0F7h
+        ret
+xget:   anl     p1,#0EFh
+        orl     p1,#008h
+        movx    a,@r0
+        orl     p1,#010h
+        anl     p1,#0F7h
+        ret
+
+; Loader: page 07h. Branches inside this page only.
+        org     0700h
+loadcase:
+        dis     i
+        dis     tcnti
+        ; internal RAM presets
+        mov     r2,#(DATA+0Bh)&0FFh
+        mov     a,r2
+        movp    a,@a
+        mov     r3,a
+ip_lp:  mov     a,r3
+        jz      ip_dn
+        inc     r2
+        mov     a,r2
+        movp    a,@a
+        mov     r0,a
+        inc     r2
+        mov     a,r2
+        movp    a,@a
+        mov     @r0,a
+        dec     r3
+        jmp     ip_lp
+ip_dn:  ; external RAM presets
+        mov     r2,#(DATA+14h)&0FFh
+        mov     a,r2
+        movp    a,@a
+        mov     r3,a
+xp_lp:  mov     a,r3
+        jz      xp_dn
+        inc     r2
+        mov     a,r2
+        movp    a,@a
+        mov     r0,a
+        inc     r2
+        mov     a,r2
+        movp    a,@a
+        call    xput
+        dec     r3
+        jmp     xp_lp
+xp_dn:  ; context
+        mov     a,#(DATA+0)&0FFh
+        movp    a,@a
+        mov     r5,a
+        clr     c
+        clr     f0
+        clr     f1
+        mov     a,r5
+        jb2     tmr
+        jmp     t_dn
+tmr:    mov     a,#(DATA+0Ah)&0FFh
+        movp    a,@a
+        mov     t,a
+        strt    t
+t_dn:   mov     a,r5
+        jb4     setc
+        jmp     c_dn
+setc:   cpl     c
+c_dn:   mov     a,r5
+        jb5     setf0
+        jmp     f0_dn
+setf0:  cpl     f0
+f0_dn:  mov     a,r5
+        jb6     setf1
+        jmp     f1_dn
+setf1:  cpl     f1
+f1_dn:  mov     a,r5
+        jb1     en_t
+        jmp     et_dn
+en_t:   en      tcnti
+et_dn:  mov     a,r5
+        jb0     en_i
+        jmp     ei_dn
+en_i:   en      i
+ei_dn:  ; registers of bank 1, then A (MOV and MOVP leave the carry alone)
+        mov     a,#(DATA+2)&0FFh
+        movp    a,@a
+        mov     r0,a
+        mov     a,#(DATA+3)&0FFh
+        movp    a,@a
+        mov     r1,a
+        mov     a,#(DATA+4)&0FFh
+        movp    a,@a
+        mov     r2,a
+        mov     a,#(DATA+5)&0FFh
+        movp    a,@a
+        mov     r3,a
+        mov     a,#(DATA+6)&0FFh
+        movp    a,@a
+        mov     r4,a
+        mov     a,#(DATA+7)&0FFh
+        movp    a,@a
+        mov     r5,a
+        mov     a,#(DATA+8)&0FFh
+        movp    a,@a
+        mov     r6,a
+        mov     a,#(DATA+9)&0FFh
+        movp    a,@a
+        mov     r7,a
+        mov     a,#(DATA+1)&0FFh
+        movp    a,@a
+        jmp     call_slot           ; same page: the patched call follows
+
+        org     DATA
+case_data:
+        db      0                   ; ctx
+        db      0                   ; A
+        db      0,0,0,0,0,0,0,0     ; R0..R7
+        db      0                   ; T
+        db      0                   ; n iram presets
+        db      0,0,0,0,0,0,0,0
+        db      0                   ; n xram presets
+        db      0,0,0,0,0,0,0,0
+
+        org     SLOT
+call_slot:
+        call    0E7h                ; vdcenable unless patched by tools/o2case (or a `jmp`, for calls that do not return)
+case_return:
+        jmp     finish
+
+; Page 06h: the end of a run.
+        org     0600h
+finish: sel     rb1
+        dis     tcnti
+        mov     r0,#STAGE
+        mov     a,#3
+        call    xput
+park:   call    176h                ; waitvsync
+        mov     r0,#TICKS
+        call    xget
+        inc     a
+        call    xput
+        jmp     park
+        end

@@ -1,0 +1,95 @@
+; SPDX-License-Identifier: MPL-2.0
+; Skeleton of the open Odyssey2 / Videopac G7000 BIOS: the 1 KiB internal ROM of the 8048. NO BEHAVIOUR: every routine is a bare return, the
+; interrupt vectors forward to the cartridge's hooks, and "select game" hands straight to the cartridge. The developer replaces the stubs
+; and may restructure freely as long as every label in pins.toml stays at its address (check.sh pin-check).
+; Addresses and names come from public documentation; the data areas (the tone table at 0300h-0327h,
+; the tunes from 0328h, the nibble-mixer table at 02B3h) are left as filler here.
+        cpu     8048
+        listing off
+        org     000h
+reset:  jmp     0400h              ; reset: straight into the cartridge
+        org     003h
+ext_int: jmp    0402h              ; external interrupt: the cartridge's hook, which jumps back to irq
+        org     007h
+timer_int: jmp   0404h              ; timer/counter interrupt: the cartridge's hook
+        org     009h
+irq: retr
+        org     014h
+irqend: retr
+        org     01Ah
+vsyncirq: retr
+        org     044h
+soundirq: retr
+        org     04Bh
+parsesnd: retr
+        org     0E7h
+vdcenable: ret
+        org     0ECh
+extramenable: ret
+        org     0F1h
+init: ret
+        org     11Ch
+gfxoff: ret
+        org     127h
+gfxon: ret
+        org     132h
+tableend: ret
+        org     13Dh
+waitforkey: ret
+        org     14Bh
+calcchar23: ret
+        org     16Bh
+clearchar: ret
+        org     176h
+waitvsync: ret
+        org     17Ch
+tablebcdbyte: ret
+        org     197h
+tableprintchar: ret
+        org     1A2h
+playsound: ret
+        org     1B0h
+doclock: ret
+        org     229h
+tablebcdnibble: ret
+        org     22Ch
+tablechar23: ret
+        org     235h
+tableput2: ret
+        org     23Ah
+initclock: ret
+        org     261h
+putchar23: ret
+        org     26Ah
+bittest: ret
+        org     280h
+bitclear: ret
+        org     28Ah
+bitset: ret
+        org     293h
+random: ret
+        org     2A4h
+nibblemixer: ret
+        org     2C2h
+plusselectgame: nop                       ; falls into selectgame on this machine type
+        org     2C3h
+selectgame: jmp     0408h              ; stub: no prompt yet, straight to the cartridge's start
+        org     37Fh
+bank02: jmp     0408h
+        org     383h
+bank01: jmp     0408h
+        org     387h
+bank0: jmp     0408h
+        org     38Bh
+bank3: jmp     0408h
+        org     38Fh
+getjoystick: ret
+        org     3B1h
+decodejoystick: ret
+        org     3CFh
+divide: ret
+        org     3DDh
+multiply: ret
+        org     3EAh
+printchar: ret
+        end

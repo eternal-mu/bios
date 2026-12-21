@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned fixed addresses of the 7800 BIOS. No call table and no routine a cart calls is documented, so only the
+# window's first byte and the vector block are pinned. [[symbol]] entries are checked against the ld65 label file (`-Ln`, kept by build.sh in KEEP_ELF):
+# tools/romfix pin-check --elf <file>.lbl, run by check.sh once an image is committed.
+
+[image]
+base = 0xF000
+
+[[symbol]]
+name = "BIOSBASE"
+address = 0xF000
+
+[[symbol]]
+name = "VECTORS"
+address = 0xFFFA

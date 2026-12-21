@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for odyssey2 (read by tools/manifest).
+[bios]
+name = "odyssey2"
+title = "Odyssey2 / Videopac G7000 system BIOS (internal ROM of the 8048)"
+arch = "8048"
+licence = "MPL-2.0"
+version = "1.0.1"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+released = true     # true: in the stable zip, and the version is 1.0.0 or later
+sources = ["odyssey2/bios.a48", "odyssey2/build.sh"]
+pins = "odyssey2/pins.toml"
+root_name = "o2rom.bin"   # the name the O2EM libretro core loads from the system folder (exactly 1024 bytes)
+
+# One image: the G7000-model BIOS. The core reads 1024 bytes whatever the file is called, recognises the known real images by checksum, and treats
+# anything else as a non-Videopac+ machine, so an open image runs as the G7000 model. Region (NTSC or PAL) is a core option, not part of the image.
+[[image]]
+file = "o2rom.bin"
+system = "odyssey2"
+default = true

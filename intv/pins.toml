@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned entry points of the Intellivision Executive ROM ($1000-$1FFF): the two hardware vectors, the interrupt return path and the routines games call by address.
+# Addresses and meanings come from public documentation; every one is a public claim.
+# The CP1610 has no call table: a game executes `jsr rN, <address>` (the return address goes in the register), so each pin is a [[symbol]] that must sit exactly at its word address.
+# romfix pin-check reads the label list the Macroassembler AS writes (the NoICE .noi file; no ELF exists for this arch). The names are ours, chosen from what each routine does.
+# The pin file never lists an address from a dump.
+
+# hardware reset vector: the CP1610 starts here [W jzIntv memory_map.txt; wiki Executive ROM]
+[[symbol]]
+name = "reset"
+address = 0x1000
+
+# hardware interrupt vector, the STIC's VBLANK interrupt; the dispatcher calls the hook in $0100/$0101 [W jzIntv interrupts.txt]
+[[symbol]]
+name = "interrupt"
+address = 0x1004
+
+# where a hook that returns through R5 lands: restores the registers the dispatcher saved and returns [W jzIntv interrupts.txt]
+[[symbol]]
+name = "isr_return"
+address = 0x1014
+
+# the Executive's video blank routine [W wiki Executive ROM, one source]
+[[symbol]]
+name = "vblank_blank"
+address = 0x1126
+
+# sign-extend the low byte of R0 into the full word [W wiki Executive ROM]
+[[symbol]]
+name = "sign_extend"
+address = 0x1668
+
+# random number between 0 and R0, result in R0 [W wiki Executive ROM]
+[[symbol]]
+name = "random"
+address = 0x169E
+
+# zero R0 words from R4 [W wiki Executive ROM]
+[[symbol]]
+name = "clear_mem"
+address = 0x1738
+
+# fill R0 words from R4 with R1 [W wiki Executive ROM]
+[[symbol]]
+name = "fill_mem"
+address = 0x1741
+
+# R1 = address in; R2 = x, R3 = y out (contract unclear in the source) [W wiki Executive ROM, weak]
+[[symbol]]
+name = "addr_to_xy"
+address = 0x1777
+
+# push R1 through R4 on the stack [W wiki Executive ROM]
+[[symbol]]
+name = "push_r1_r4"
+address = 0x17C1
+
+# print the zero-terminated string at R1 with attribute R3 at R4; R5 = the address after the terminator [W wiki Executive ROM]
+[[symbol]]
+name = "print_at"
+address = 0x1867
+
+# print the zero-terminated string that follows the call, attribute R3 at R4; returns after the terminator [W wiki Executive ROM; white paper 3]
+[[symbol]]
+name = "print_inline"
+address = 0x187B
+
+# print R0 in R1 digits, zero padded, attribute R3 at R4 [W wiki Executive ROM]
+[[symbol]]
+name = "print_num_zero"
+address = 0x18AD
+
+# print R0 in R1 digits, space padded, attribute R3 at R4 [W wiki Executive ROM]
+[[symbol]]
+name = "print_num_space"
+address = 0x18C5
+
+# read an R0-digit (1-4) number from the controller, echo in colour R2 at R1 [W wiki Executive ROM]
+[[symbol]]
+name = "read_number"
+address = 0x1910
+
+# silence the three PSG tone channels [W wiki Executive ROM]
+[[symbol]]
+name = "psg_silence"
+address = 0x1A83
+
+# play the tune that follows the call, flute sound [W wiki Executive ROM]
+[[symbol]]
+name = "tune_flute"
+address = 0x1B27
+
+# play the tune that follows the call, organ sound [W wiki Executive ROM]
+[[symbol]]
+name = "tune_organ"
+address = 0x1B5D
+
+# stock sound effect, parameters follow the call (unsure) [W wiki Executive ROM, weak]
+[[symbol]]
+name = "sfx_stock"
+address = 0x1B95
+
+# noise envelope, data follows the call (unsure) [W wiki Executive ROM, weak]
+[[symbol]]
+name = "sfx_noise"
+address = 0x1BBE
+
+# R2 = R0 squared [W wiki Executive ROM]
+[[symbol]]
+name = "square"
+address = 0x1DDB
+
+# R2 = R0 times R1 [W wiki Executive ROM]
+[[symbol]]
+name = "multiply"
+address = 0x1DDC
+
+# R0 = R1 / R2, R1 = remainder [W wiki Executive ROM]
+[[symbol]]
+name = "divide"
+address = 0x1DF8
+
+# razz sound for R0 ticks [W wiki Executive ROM]
+[[symbol]]
+name = "razz"
+address = 0x1EC4
+
+# cheer sound for R0 ticks [W wiki Executive ROM]
+[[symbol]]
+name = "cheer"
+address = 0x1ED5
+
+# whistle sound for R0 ticks [W wiki Executive ROM]
+[[symbol]]
+name = "whistle"
+address = 0x1F1D

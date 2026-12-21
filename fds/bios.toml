@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for fds (read by tools/manifest).
+[bios]
+name = "fds"
+title = "Famicom Disk System BIOS (6502)"
+arch = "6502"
+licence = "MPL-2.0 AND OFL-1.1"
+version = "0.1.16"   # this BIOS's own version; `released` is left for the maintainer
+root_name = "disksys.rom"   # the name FCEUmm, FCEUX and Mesen load from the system folder (exactly 8192 bytes)
+pins = "fds/pins.toml"
+# Files outside fds/ listed here are inputs of this BIOS: the boot screen is generated from the shared brand sources at build time (boot/gen_boot.py).
+sources = ["fds/bios.s", "fds/regs.inc", "fds/core.s", "fds/helpers.s", "fds/disk.s", "fds/boot.s", "fds/boot/gen_boot.py", "fds/fds.cfg", "fds/gen_layout.py", "fds/pins.toml", "fds/build.sh", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+
+# One image, loaded at $E000. build.sh writes disksys.bin; install it as disksys.rom.
+[[image]]
+file = "disksys.bin"
+system = "fds"
+default = true

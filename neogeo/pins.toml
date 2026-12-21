@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned BIOS call-table slots, from neogeo/bios.S (.calltable at $C00400, six bytes per slot: jmp abs.l <target>).
+# pin-check requires: the slot at `slot` holds 4EF9 <address of symbol>, and the symbol exists in the ELF.
+
+[image]
+base = 0xC00000
+
+[[pin]]
+name = "reset"
+slot = 0xC00402
+
+[[pin]]
+name = "err_loop"
+slot = 0xC00408
+
+[[pin]]
+name = "err_loop"
+slot = 0xC0040E
+
+[[pin]]
+name = "err_loop"
+slot = 0xC00414
+
+[[pin]]
+name = "err_loop"
+slot = 0xC0041A
+
+[[pin]]
+name = "err_loop"
+slot = 0xC00420
+
+[[pin]]
+name = "ignore_rte"
+slot = 0xC00426
+
+[[pin]]
+name = "ignore_rte"
+slot = 0xC0042C
+
+[[pin]]
+name = "ignore_rte"
+slot = 0xC00432
+
+[[pin]]
+name = "system_int1"
+slot = 0xC00438
+
+[[pin]]
+name = "system_int2"
+slot = 0xC0043E
+
+[[pin]]
+name = "system_return"
+slot = 0xC00444
+
+[[pin]]
+name = "system_io"
+slot = 0xC0044A
+
+[[pin]]
+name = "credit_check"
+slot = 0xC00450
+
+[[pin]]
+name = "credit_down"
+slot = 0xC00456
+
+[[pin]]
+name = "read_calendar"
+slot = 0xC0045C
+
+[[pin]]
+name = "setup_calendar"
+slot = 0xC00462
+
+[[pin]]
+name = "card"
+slot = 0xC00468
+
+[[pin]]
+name = "card_error"
+slot = 0xC0046E
+
+[[pin]]
+name = "how_to_play"
+slot = 0xC00474
+
+[[pin]]
+name = "just_return"
+slot = 0xC0047A
+
+[[pin]]
+name = "just_return"
+slot = 0xC00480
+
+[[pin]]
+name = "just_return"
+slot = 0xC00486
+
+[[pin]]
+name = "just_return"
+slot = 0xC0048C
+
+[[pin]]
+name = "just_return"
+slot = 0xC00492
+
+[[pin]]
+name = "just_return"
+slot = 0xC00498
+
+[[pin]]
+name = "just_return"
+slot = 0xC0049E
+
+[[pin]]
+name = "just_return"
+slot = 0xC004A4
+
+[[pin]]
+name = "just_return"
+slot = 0xC004AA
+
+[[pin]]
+name = "just_return"
+slot = 0xC004B0
+
+[[pin]]
+name = "just_return"
+slot = 0xC004B6
+
+[[pin]]
+name = "just_return"
+slot = 0xC004BC
+
+[[pin]]
+name = "fix_clear"
+slot = 0xC004C2
+
+[[pin]]
+name = "lsp_1st"
+slot = 0xC004C8
+
+[[pin]]
+name = "mess_out"
+slot = 0xC004CE
+
+[[pin]]
+name = "controller_setup"
+slot = 0xC004D4
+
+[[pin]]
+name = "just_return"
+slot = 0xC004DA

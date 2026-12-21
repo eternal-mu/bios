@@ -1,0 +1,36 @@
+{
+ "title": "Converge",
+ "idea": "Contrary motion: a high line falls B-A-F#-E while a low line climbs E-F#-A-B, one step per bar; both meet on D in octaves with the word, and an A sparkles in late.",
+ "length": {"retro": 1.8, "modern": 2.4},
+ "retro": [
+  {"voice": "sq1", "pitch": "B5", "start": "bar0", "len": 0.08, "level": 0.9, "decay": 6},
+  {"voice": "sq1", "pitch": "A5", "start": "bar1", "len": 0.08, "level": 0.9, "decay": 6},
+  {"voice": "sq1", "pitch": "F#5", "start": "bar2", "len": 0.08, "level": 0.9, "decay": 6},
+  {"voice": "sq1", "pitch": "E5", "start": "bar3", "len": 0.36, "level": 0.9, "decay": 6},
+  {"voice": "sq1", "pitch": "D5", "start": "word", "len": 1.15, "level": 1, "decay": 6},
+  {"voice": "sq2", "pitch": "E3", "start": "bar0", "len": 0.08, "level": 0.85, "decay": 6},
+  {"voice": "sq2", "pitch": "F#3", "start": "bar1", "len": 0.08, "level": 0.85, "decay": 6},
+  {"voice": "sq2", "pitch": "A3", "start": "bar2", "len": 0.08, "level": 0.85, "decay": 6},
+  {"voice": "sq2", "pitch": "B3", "start": "bar3", "len": 0.36, "level": 0.85, "decay": 6},
+  {"voice": "sq2", "pitch": "D4", "start": "word", "len": 1.15, "level": 0.85, "decay": 7},
+  {"voice": "sq3", "pitch": "A5", "start": "word+0.25", "len": 0.9, "level": 0.55, "decay": 5},
+  {"voice": "noise", "pitch": "hi", "start": "bar0", "len": 0.54, "level": 0.25, "decay": 3},
+  {"voice": "fm1", "pitch": "D2", "start": "word", "len": 1.15, "level": 0.85, "ratio": 1, "index": 2, "ring": 0.6},
+  {"voice": "fm2", "pitch": "E5", "start": "word+0.25", "len": 0.9, "level": 0.35, "ratio": 2, "index": 1.5, "ring": 0.5}
+ ],
+ "modern": [
+  {"voice": "pluck", "pitch": "B5", "start": "bar0", "len": 0.45, "level": 0.36},
+  {"voice": "pluck", "pitch": "A5", "start": "bar1", "len": 0.45, "level": 0.36},
+  {"voice": "pluck", "pitch": "F#5", "start": "bar2", "len": 0.45, "level": 0.36},
+  {"voice": "pluck", "pitch": "E5", "start": "bar3", "len": 0.4, "level": 0.36},
+  {"voice": "pluck", "pitch": "E3", "start": "bar0", "len": 0.45, "level": 0.4},
+  {"voice": "pluck", "pitch": "F#3", "start": "bar1", "len": 0.45, "level": 0.4},
+  {"voice": "pluck", "pitch": "A3", "start": "bar2", "len": 0.45, "level": 0.4},
+  {"voice": "pluck", "pitch": "B3", "start": "bar3", "len": 0.4, "level": 0.4},
+  {"voice": "pad", "pitch": "D3", "start": "word", "len": 0.95, "level": 0.4},
+  {"voice": "pad", "pitch": "A3", "start": "word", "len": 0.95, "level": 0.3},
+  {"voice": "pad", "pitch": "D4", "start": "word", "len": 0.95, "level": 0.34},
+  {"voice": "bell", "pitch": "D5", "start": "word", "len": 0.95, "level": 0.45},
+  {"voice": "bell", "pitch": "A5", "start": "word+0.25", "len": 0.8, "level": 0.28}
+ ]
+}

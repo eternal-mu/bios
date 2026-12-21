@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of coleco-calltest as emulators expose the console RAM ($7030 is offset 0x30 of the 1 KiB RAM at $7000);
+# format in tools/emuboot/generic.py. Stage 1 = hand-off reached the cart, 3 = the BIOS call returned.
+[probe]
+offset = 48
+size = 32
+handoff = { at = 0, min = 1 }
+pass = { at = 0, equals = "03" }
+ticks = { at = 1, size = 2, endian = "little" }
+# The cart counts NMIs, and the BIOS hands off with the NMI off (VDP register 1 = $80): the run writes $E0 there first, or the counter never moves.
+nmi = 0xE0

@@ -1,0 +1,286 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned jump-table slots of the ColecoVision OS-7 BIOS: 53 three-byte `jp nn` slots, $1F61 to $1FFD (addresses from public documentation,
+# pin-check requires: the slot holds C3 <address of symbol>, and the symbol exists in the ELF.
+
+[image]
+base = 0x0000
+jump = "z80-jp"
+
+[[pin]]
+name = "PLAY_SONGS"
+slot = 0x1F61
+
+[[pin]]
+name = "ACTIVATEP"
+slot = 0x1F64
+
+[[pin]]
+name = "PUTOBJP"
+slot = 0x1F67
+
+[[pin]]
+name = "REFLECT_VERTICAL"
+slot = 0x1F6A
+
+[[pin]]
+name = "REFLECT_HORIZONTAL"
+slot = 0x1F6D
+
+[[pin]]
+name = "ROTATE_90"
+slot = 0x1F70
+
+[[pin]]
+name = "ENLARGE"
+slot = 0x1F73
+
+[[pin]]
+name = "CONTROLLER_SCAN"
+slot = 0x1F76
+
+[[pin]]
+name = "DECODER"
+slot = 0x1F79
+
+[[pin]]
+name = "GAME_OPT"
+slot = 0x1F7C
+
+[[pin]]
+name = "LOAD_ASCII"
+slot = 0x1F7F
+
+[[pin]]
+name = "FILL_VRAM"
+slot = 0x1F82
+
+[[pin]]
+name = "MODE_1"
+slot = 0x1F85
+
+[[pin]]
+name = "UPDATE_SPINNER"
+slot = 0x1F88
+
+[[pin]]
+name = "INIT_TABLEP"
+slot = 0x1F8B
+
+[[pin]]
+name = "GET_VRAMP"
+slot = 0x1F8E
+
+[[pin]]
+name = "PUT_VRAMP"
+slot = 0x1F91
+
+[[pin]]
+name = "INIT_SPR_ORDERP"
+slot = 0x1F94
+
+[[pin]]
+name = "WR_SPR_NM_TBLP"
+slot = 0x1F97
+
+[[pin]]
+name = "INIT_TIMERP"
+slot = 0x1F9A
+
+[[pin]]
+name = "FREE_SIGNALP"
+slot = 0x1F9D
+
+[[pin]]
+name = "REQUEST_SIGNALP"
+slot = 0x1FA0
+
+[[pin]]
+name = "TEST_SIGNALP"
+slot = 0x1FA3
+
+[[pin]]
+name = "WRITE_REGISTERP"
+slot = 0x1FA6
+
+[[pin]]
+name = "WRITE_VRAMP"
+slot = 0x1FA9
+
+[[pin]]
+name = "READ_VRAMP"
+slot = 0x1FAC
+
+[[pin]]
+name = "INIT_WRITERP"
+slot = 0x1FAF
+
+[[pin]]
+name = "SOUND_INITP"
+slot = 0x1FB2
+
+[[pin]]
+name = "PLAY_ITP"
+slot = 0x1FB5
+
+[[pin]]
+name = "INIT_TABLE"
+slot = 0x1FB8
+
+[[pin]]
+name = "GET_VRAM"
+slot = 0x1FBB
+
+[[pin]]
+name = "PUT_VRAM"
+slot = 0x1FBE
+
+[[pin]]
+name = "INIT_SPR_ORDER"
+slot = 0x1FC1
+
+[[pin]]
+name = "WR_SPR_NM_TBL"
+slot = 0x1FC4
+
+[[pin]]
+name = "INIT_TIMER"
+slot = 0x1FC7
+
+[[pin]]
+name = "FREE_SIGNAL"
+slot = 0x1FCA
+
+[[pin]]
+name = "REQUEST_SIGNAL"
+slot = 0x1FCD
+
+[[pin]]
+name = "TEST_SIGNAL"
+slot = 0x1FD0
+
+[[pin]]
+name = "TIME_MGR"
+slot = 0x1FD3
+
+[[pin]]
+name = "TURN_OFF_SOUND"
+slot = 0x1FD6
+
+[[pin]]
+name = "WRITE_REGISTER"
+slot = 0x1FD9
+
+[[pin]]
+name = "READ_REGISTER"
+slot = 0x1FDC
+
+[[pin]]
+name = "WRITE_VRAM"
+slot = 0x1FDF
+
+[[pin]]
+name = "READ_VRAM"
+slot = 0x1FE2
+
+[[pin]]
+name = "INIT_WRITER"
+slot = 0x1FE5
+
+[[pin]]
+name = "WRITER"
+slot = 0x1FE8
+
+[[pin]]
+name = "POLLER"
+slot = 0x1FEB
+
+[[pin]]
+name = "SOUND_INIT"
+slot = 0x1FEE
+
+[[pin]]
+name = "PLAY_IT"
+slot = 0x1FF1
+
+[[pin]]
+name = "SOUND_MAN"
+slot = 0x1FF4
+
+[[pin]]
+name = "ACTIVATE"
+slot = 0x1FF7
+
+[[pin]]
+name = "PUTOBJ"
+slot = 0x1FFA
+
+[[pin]]
+name = "RAND_GEN"
+slot = 0x1FFD
+
+# Fixed-address entry points and data bytes that programs reach outside the jump table (public documentation: the global symbol list, and the
+# PUT_MOBILE patch listing for PM2). Checked by pin-check as [[symbol]]: the symbol must sit exactly at the address.
+
+[[symbol]]
+name = "america"
+address = 0x0069
+
+[[symbol]]
+name = "ascii_table_ptr"
+address = 0x006A
+
+[[symbol]]
+name = "number_table_ptr"
+address = 0x006C
+
+[[symbol]]
+name = "FREQ_SWEEP"
+address = 0x00FC
+
+[[symbol]]
+name = "ATN_SWEEP"
+address = 0x012F
+
+[[symbol]]
+name = "DECLSN"
+address = 0x0190
+
+[[symbol]]
+name = "DECMSN"
+address = 0x019B
+
+[[symbol]]
+name = "MSNTOLSN"
+address = 0x01A6
+
+[[symbol]]
+name = "ADD816"
+address = 0x01B1
+
+[[symbol]]
+name = "LEAVE_EFFECT"
+address = 0x01D5
+
+[[symbol]]
+name = "EFXOVER"
+address = 0x02EE
+
+[[symbol]]
+name = "PX_TO_PTRN_POS"
+address = 0x07E8
+
+[[symbol]]
+name = "PUT_FRAME"
+address = 0x080B
+
+[[symbol]]
+name = "GET_BKGRND"
+address = 0x0898
+
+[[symbol]]
+name = "CALC_OFFSET"
+address = 0x08C0
+
+[[symbol]]
+name = "PM2"
+address = 0x0AE0

@@ -1,0 +1,28 @@
+{
+  "bios": "intv",
+  "images": [
+    {
+      "file": "exec.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "",
+      "sha256": "9810e097d44e5da5e5fabcdbbc020306c067f1972e77f173840f0422eafaca5c",
+      "size": 8192,
+      "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+      "system": "intellivision"
+    },
+    {
+      "file": "grom.bin",
+      "licence": "MPL-2.0 AND OFL-1.1",
+      "region": "",
+      "sha256": "2e7e368b4bd0a18b5ba9c2b49fa94e8e53b5493ec5381f3dc373db54b7d018f9",
+      "size": 2048,
+      "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+      "system": "intellivision"
+    }
+  ],
+  "licence": "MPL-2.0 AND OFL-1.1",
+  "schema_version": 1,
+  "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+  "title": "Intellivision Executive ROM and graphics ROM (CP1610)",
+  "version": "0.1.13"
+}

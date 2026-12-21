@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MPL-2.0
+# Default cases for tools/o2case (testcarts/odyssey2/calltest.a48): one per callable pinned entry, with the inputs the public documentation gives
+# Registers are register bank 1 (the program's bank); a case with no `regs` is a plain call with every register 0,
+# which a fuzzer can replace with random inputs inside each input class. `jmp = true` patches a jmp for routines that
+# do not return (they arrive at the 0408h hook, which the cartridge counts as "returned"). ctx flags: ei, tcnti, timer, c, f0, f1.
+# iram presets must be inside 20h-3Fh, xram presets inside 00h-0Fh or 14h-7Ch (the clock cells are 01h and 02h), at most four bytes of each per case.
+
+[[case]]
+call = "vdcenable"
+
+[[case]]
+call = "extramenable"
+
+[[case]]
+call = "init"
+
+[[case]]
+call = "gfxoff"
+ctx = ["ei"]
+
+[[case]]
+call = "gfxon"
+ctx = ["ei"]
+
+[[case]]
+call = "tableend"
+regs = {r0 = 0x70}
+
+[[case]]
+call = "waitforkey"
+ctx = ["ei"]
+# needs an injected key; the case never returns without one
+
+[[case]]
+call = "calcchar23"
+regs = {r4 = 0x40, r5 = 0x20, r6 = 0x03}
+
+[[case]]
+call = "clearchar"
+
+[[case]]
+call = "waitvsync"
+ctx = ["ei"]
+
+[[case]]
+call = "tablebcdbyte"
+a = 0x42
+regs = {r1 = 0x10, r3 = 0x20, r4 = 0x30, r6 = 0x03}
+
+[[case]]
+call = "tableprintchar"
+regs = {r0 = 0x70, r3 = 0x20, r4 = 0x30, r5 = 0x0A, r6 = 0x03}
+
+[[case]]
+call = "playsound"
+a = 0x4A
+ctx = ["ei"]
+# tune pointer 4Ah is the select tune
+
+[[case]]
+call = "doclock"
+regs = {r4 = 0x20, r6 = 0x02}
+ctx = ["ei"]
+
+[[case]]
+call = "tablebcdnibble"
+a = 0x05
+regs = {r0 = 0x70}
+
+[[case]]
+call = "tablechar23"
+regs = {r0 = 0x70, r4 = 0x40, r5 = 0x20, r6 = 0x03}
+
+[[case]]
+call = "tableput2"
+regs = {r0 = 0x70}
+
+[[case]]
+call = "initclock"
+regs = {r3 = 0x20, r4 = 0x30, r6 = 0x02}
+
+[[case]]
+call = "putchar23"
+regs = {r0 = 0x12, r4 = 0x40, r5 = 0x20, r6 = 0x03}
+
+[[case]]
+call = "bittest"
+a = 0x03
+regs = {r1 = 0x23}
+iram = {"0x20" = "0xA5,0x5A,0xF0"}
+
+[[case]]
+call = "bitclear"
+a = 0x03
+regs = {r1 = 0x23}
+iram = {"0x20" = "0xA5,0x5A,0xF0"}
+
+[[case]]
+call = "bitset"
+a = 0x03
+regs = {r1 = 0x23}
+iram = {"0x20" = "0xA5,0x5A,0xF0"}
+
+[[case]]
+call = "random"
+regs = {r2 = 0xF5, r7 = 0xF3}
+ctx = ["timer"]
+timer = 0x40
+# seeds from the timer register: range and determinism are the checks
+
+[[case]]
+call = "nibblemixer"
+regs = {r5 = 0x03, r7 = 0xF5}
+
+[[case]]
+call = "getjoystick"
+regs = {r1 = 0}
+
+[[case]]
+call = "decodejoystick"
+regs = {r2 = 0x01, r3 = 0xFF}
+
+[[case]]
+call = "divide"
+regs = {r2 = 100, r3 = 7}
+
+[[case]]
+call = "multiply"
+regs = {r2 = 12, r3 = 13}
+
+[[case]]
+call = "printchar"
+regs = {r0 = 0x10, r3 = 0x20, r4 = 0x30, r5 = 0x0A, r6 = 0x03}
+
+[[case]]
+call = "selectgame"
+jmp = true
+ctx = ["ei"]
+
+[[case]]
+call = "plusselectgame"
+jmp = true
+ctx = ["ei"]
+
+[[case]]
+call = "bank02"
+jmp = true
+
+[[case]]
+call = "bank01"
+jmp = true
+
+[[case]]
+call = "bank0"
+jmp = true
+
+[[case]]
+call = "bank3"
+jmp = true
+
+# Pinned entries the cartridge cannot call: the vectors, and the interrupt path (irq, irqend, vsyncirq, soundirq, parsesnd), which runs on its own
+# when a case enables interrupts and which is observed through the cartridge's hooks and the VDC write log.
+[not_called]
+names = ["reset", "ext_int", "timer_int", "irq", "irqend", "vsyncirq", "soundirq", "parsesnd"]

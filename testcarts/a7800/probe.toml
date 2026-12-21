@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# Result block of the 7800 test carts (handoff.s): 32 bytes at system RAM $1800. The ProSystem core exposes its whole 64 KiB memory array as the libretro
+# system RAM, so the offset is the address (tools/emuboot generic path). Stage 1 = hand-off reached the cart, 2 = five NMIs and five frames seen.
+[probe]
+offset = 6144
+size = 32
+handoff = { at = 0, min = 1 }
+pass = { at = 0, equals = "02" }
+ticks = { at = 1, size = 2, endian = "little" }

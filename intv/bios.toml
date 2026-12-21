@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for intv (read by tools/manifest). status = "planned": check.sh still builds and compares the stub images, but CI's bios job, release.py and the
+# emulator boot checks skip this dir until the first accepted image. To leave planned: drop the status line, set a real version, run
+# python3 tools/manifest/manifest.py generate intv and python3 tools/release/release.py versions update.
+[bios]
+name = "intv"
+status = "planned"
+title = "Intellivision Executive ROM and graphics ROM (CP1610)"
+arch = "cp1610"
+licence = "MPL-2.0 AND OFL-1.1"
+version = "0.1.13"   # this BIOS's own version, separate from the release's (README "Versions")
+# Files outside intv/ listed here are inputs of this BIOS: the boot visuals and the graphics ROM's character set are generated from the shared brand sources at build time (the boot animation and the character set).
+sources = ["intv/exec.s", "intv/exec_objects.s", "intv/exec_sound.s", "intv/build.sh", "intv/gen_boot.py", "intv/gen_grom.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+pins = "intv/pins.toml"
+root_name = "exec.bin"   # the default image's root file: what the FreeIntv libretro core loads from the system folder (4096 words, 8192 bytes). grom.bin's own `root_name` puts it beside it (README "Drop-in")
+
+# Two images, both required by the FreeIntv core and by jzIntv: the Executive ROM (exec.bin: $1000-$1FFF, 4096 words, each stored as 16 bits big-endian with 10 bits used)
+# and the graphics ROM (grom.bin: $3000-$37FF, 2048 bytes, 256 8x8 tiles). One image each: neither carries a region (NTSC or PAL is the console's, not the ROM's).
+[[image]]
+file = "exec.bin"
+system = "intellivision"
+default = true
+
+[[image]]
+file = "grom.bin"
+system = "intellivision"
+root_name = "grom.bin"   # a second root file: the core reads the graphics ROM from the system folder by this name (tools/release/release.py root_files, tools/emuboot/generic.py)

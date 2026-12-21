@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: MPL-2.0
+# Default cases for tools/cvcase (testcarts/coleco/calltest.S): one per jump-table slot, plus the fixed-address entry points. Inputs come from the
+# public documentation only; a case with no `regs` and no `presets` is a plain call with every register 0, which
+# a fuzzer can replace with random inputs. `src` says where the input contract is documented, or "none" when
+# only the name is public (the contract is not public).
+# Regs are 16-bit: af bc de hl ix iy af2 bc2 de2 hl2 (the primed set). Preset addresses are console RAM ($7000-$73FF), at most 8 per case, 13 bytes each.
+
+[[case]]
+call = "PLAY_SONGS"
+src = "none"
+
+[[case]]
+call = "ACTIVATEP"
+src = "none"
+
+[[case]]
+call = "PUTOBJP"
+src = "none"
+
+[[case]]
+call = "REFLECT_VERTICAL"
+src = "none"
+
+[[case]]
+call = "REFLECT_HORIZONTAL"
+src = "none"
+
+[[case]]
+call = "ROTATE_90"
+src = "none"
+
+[[case]]
+call = "ENLARGE"
+src = "none"
+
+[[case]]
+call = "CONTROLLER_SCAN"
+src = "coding-guide II CONTROLLER_SCAN: no input; updates S0_C0, S0_C1, S1_C0, S1_C1"
+
+[[case]]
+call = "DECODER"
+src = "coding-guide II DECODER: H = controller (0, 1), L = segment (0 fire+joystick, 1 arm+keypad)"
+regs = { hl = 0x0000 }
+
+[[case]]
+call = "GAME_OPT"
+src = "none"
+
+[[case]]
+call = "LOAD_ASCII"
+src = "none"
+
+[[case]]
+call = "FILL_VRAM"
+src = "none"
+
+[[case]]
+call = "MODE_1"
+src = "none"
+
+[[case]]
+call = "UPDATE_SPINNER"
+src = "coding-guide II UPDATE_SPINNER: no input"
+
+[[case]]
+call = "INIT_TABLEP"
+src = "none"
+
+[[case]]
+call = "GET_VRAMP"
+src = "none"
+
+[[case]]
+call = "PUT_VRAMP"
+src = "none"
+
+[[case]]
+call = "INIT_SPR_ORDERP"
+src = "none"
+
+[[case]]
+call = "WR_SPR_NM_TBLP"
+src = "none"
+
+[[case]]
+call = "INIT_TIMERP"
+src = "none"
+
+[[case]]
+call = "FREE_SIGNALP"
+src = "none"
+
+[[case]]
+call = "REQUEST_SIGNALP"
+src = "none"
+
+[[case]]
+call = "TEST_SIGNALP"
+src = "none"
+
+[[case]]
+call = "WRITE_REGISTERP"
+src = "none"
+
+[[case]]
+call = "WRITE_VRAMP"
+src = "none"
+
+[[case]]
+call = "READ_VRAMP"
+src = "none"
+
+[[case]]
+call = "INIT_WRITERP"
+src = "none"
+
+[[case]]
+call = "SOUND_INITP"
+src = "none"
+
+[[case]]
+call = "PLAY_ITP"
+src = "none"
+
+[[case]]
+call = "INIT_TABLE"
+src = "none"
+
+[[case]]
+call = "GET_VRAM"
+src = "none"
+
+[[case]]
+call = "PUT_VRAM"
+src = "coding-guide I PUT_MOBILE patch listing: A = table code (4 = colour), DE = first element, HL = source, IY = count"
+regs = { af = 0x0400, de = 0x0000, hl = 0x7040, iy = 0x0003 }
+presets = [{ addr = 0x7040, bytes = [0x01, 0x02, 0x03] }]
+
+[[case]]
+call = "INIT_SPR_ORDER"
+src = "none"
+
+[[case]]
+call = "WR_SPR_NM_TBL"
+src = "none"
+
+[[case]]
+call = "INIT_TIMER"
+src = "coding-guide II INIT_TIMER: HL = timer table, DE = data block"
+regs = { hl = 0x7140, de = 0x7160 }
+
+[[case]]
+call = "FREE_SIGNAL"
+src = "coding-guide II FREE_SIGNAL: A = signal number. The table must be one INIT_TIMER and REQUEST_SIGNAL built; here a repeating long timer with its data block, a one-shot short timer and the end entry"
+regs = { af = 0x0000 }
+presets = [{ addr = 0x73D3, bytes = [0x80, 0x70, 0xC4, 0x70] }, { addr = 0x7080, bytes = [0x48, 0xC0, 0x70, 0x00, 0x05, 0x05, 0x30] }, { addr = 0x70C0, bytes = [0x0A, 0x00, 0x0A, 0x00] }]
+
+[[case]]
+call = "REQUEST_SIGNAL"
+src = "coding-guide II REQUEST_SIGNAL: HL = length, A = 0 repeating or non-zero one-time (needs INIT_TIMER first, run as a setup call)"
+regs = { hl = 0x0005, af = 0x0100 }
+
+[[case]]
+call = "TEST_SIGNAL"
+src = "coding-guide II TEST_SIGNAL: A = signal number"
+regs = { af = 0x0000 }
+
+[[case]]
+call = "TIME_MGR"
+src = "none"
+
+[[case]]
+call = "TURN_OFF_SOUND"
+src = "coding-guide II TURN_OFF_SOUND: no input"
+
+[[case]]
+call = "WRITE_REGISTER"
+src = "none"
+
+[[case]]
+call = "READ_REGISTER"
+src = "none"
+
+[[case]]
+call = "WRITE_VRAM"
+src = "none"
+
+[[case]]
+call = "READ_VRAM"
+src = "none"
+
+[[case]]
+call = "INIT_WRITER"
+src = "coding-guide II INIT_WRITER: A = queue size, HL = queue location in RAM"
+regs = { af = 0x0800, hl = 0x7140 }
+
+[[case]]
+call = "WRITER"
+src = "none"
+
+[[case]]
+call = "POLLER"
+src = "coding-guide II (name and RAM map): decodes the controllers into the cartridge CONTROLLER_MAP"
+
+[[case]]
+call = "SOUND_INIT"
+src = "coding-guide II SOUND_INIT: HL = list of song data area addresses in RAM, B = number of areas"
+regs = { hl = 0x7140, bc = 0x0300 }
+presets = [{ addr = 0x7140, bytes = [0x50, 0x71, 0x60, 0x71, 0x70, 0x71] }]
+
+[[case]]
+call = "PLAY_IT"
+src = "coding-guide II PLAY_IT: B = song number (needs SOUND_INIT and a song table first)"
+regs = { bc = 0x0100 }
+
+[[case]]
+call = "SOUND_MAN"
+src = "none"
+
+[[case]]
+call = "ACTIVATE"
+src = "coding-guide II ACTIVATE: HL = object data pointer, carry set moves graphics to VRAM (needs a RAM object preset)"
+regs = { hl = 0x7100 }
+
+[[case]]
+call = "PUTOBJ"
+src = "none"
+
+[[case]]
+call = "RAND_GEN"
+src = "coding-guide II RAND_GEN: no input; HL = (RAND_NUM), A = L"
+
+[[case]]
+id = "fx-FREQ_SWEEP"
+call = "0x00FC"
+src = "coding-guide II FREQ_SWEEP: IX = song data area (byte 0)"
+regs = { ix = 0x7140 }
+
+[[case]]
+id = "fx-ATN_SWEEP"
+call = "0x012F"
+src = "coding-guide II ATN_SWEEP: IX = song data area (byte 0)"
+regs = { ix = 0x7140 }
+
+[[case]]
+id = "fx-DECLSN"
+call = "0x0190"
+src = "coding-guide II DECLSN: HL = pointer to a byte; low nibble decremented"
+regs = { hl = 0x7040 }
+presets = [{ addr = 0x7040, bytes = [0x35] }]
+
+[[case]]
+id = "fx-DECMSN"
+call = "0x019B"
+src = "coding-guide II DECMSN: HL = pointer to a byte; high nibble decremented"
+regs = { hl = 0x7040 }
+presets = [{ addr = 0x7040, bytes = [0x35] }]
+
+[[case]]
+id = "fx-MSNTOLSN"
+call = "0x01A6"
+src = "coding-guide II MSNTOLSN: HL = pointer to a byte; high nibble copied to low"
+regs = { hl = 0x7040 }
+presets = [{ addr = 0x7040, bytes = [0x35] }]
+
+[[case]]
+id = "fx-ADD816"
+call = "0x01B1"
+src = "coding-guide II ADD816: HL = pointer to a word, A = signed byte added"
+regs = { hl = 0x7040, af = 0xFE00 }
+presets = [{ addr = 0x7040, bytes = [0x00, 0x01] }]
+
+[[case]]
+id = "fx-PX_TO_PTRN_POS"
+call = "0x07E8"
+src = "coding-guide II PX_TO_PTRN_POS: DE = signed 16-bit; E = DE/8 clamped to -128..127"
+regs = { de = 0x0123 }
+
+[[case]]
+id = "fx-CALC_OFFSET"
+call = "0x08C0"
+src = "coding-guide appendix: DE := offset for the coordinates (E,D)"
+regs = { de = 0x0305 }

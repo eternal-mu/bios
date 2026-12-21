@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for neogeo (read by tools/manifest). Images are in prebuilt/.
+[bios]
+name = "neogeo"
+title = "Neo Geo (MVS and AES), 68000 side"
+arch = "m68k"
+extra_arch = ["z80"]   # the sm1 sound BIOS is Z80 code
+licence = "MPL-2.0 AND OFL-1.1"
+version = "1.0.12"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+released = true     # true: in the stable zip, and the version is 1.0.0 or later
+# Files outside neogeo/ listed here are inputs of this BIOS (tools/release/ci_plan.py rebuilds it when they change).
+# The last commit touching these decides "source_commit" (so regenerating after a docs-only commit is stable).
+sources = ["neogeo/bios.S", "neogeo/boot.S", "neogeo/calls.S", "neogeo/sysio.S", "neogeo/eyecatch.S", "neogeo/sfix/gen_sfix.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/fonts/PressStart2P-Regular.ttf", "neogeo/defs.inc", "neogeo/bios.ld", "neogeo/build.sh", "neogeo/sm1/sm1.S", "neogeo/sm1/sm1.ld", "neogeo/sm1/build.sh"]
+pins = "neogeo/pins.toml"
+# No root_name: emulators load a neogeo.zip (MVS) or aes.zip (AES) that holds the 68000 BIOS plus companion files, so the zip root carries the two
+# containers below (tools/release/README.md). A container is written only when every member exists.
+root_note = "Neo Geo emulators load a neogeo.zip (MVS) or an aes.zip (AES) from the system folder, not a bare BIOS file. The 68000 images are also under reliabios/neogeo/ for emulators and tools that take one, including the US and Asia AES images."
+# Byte order of the 68000 BIOS members in the containers: true is the order MAME and Geolith load (16-bit swapped). Flip to false for plain 68000 order.
+swap16 = true
+
+[[image]]
+file = "mvs.bin"
+system = "mvs"
+region = "eu"
+default = true
+
+[[image]]
+file = "mvs-us.bin"
+system = "mvs"
+region = "us"
+
+[[image]]
+file = "mvs-jp.bin"
+system = "mvs"
+region = "jp"
+
+[[image]]
+file = "mvs-as.bin"
+system = "mvs"
+region = "as"
+
+[[image]]
+file = "aes.bin"
+system = "aes"
+region = "eu"
+
+[[image]]
+file = "aes-us.bin"
+system = "aes"
+region = "us"
+
+[[image]]
+file = "aes-jp.bin"
+system = "aes"
+region = "jp"
+
+[[image]]
+file = "aes-as.bin"
+system = "aes"
+region = "as"
+
+# The open system fix ROM (the board fix ROM both systems draw the BIOS's own screens from): font and boot animation tiles.
+[[image]]
+file = "sfix.bin"
+system = "mvs+aes"
+
+# The open Z80 system BIOS (sm1.sm1 in an emulator's neogeo.zip; AES has none). 128 KiB: the code in the first 32 KiB, the rest $FF.
+[[image]]
+file = "sm1.bin"
+system = "mvs"
+
+# Companions: files other than 68000 images that go into a container. `released = false` keeps one out of every container until it is ready;
+# a container needing it is then skipped whole. Without `dir` the file comes from this BIOS's own build output.
+[[companion]]
+id = "sfix"
+file = "sfix.bin"
+
+[[companion]]
+id = "sm1"
+file = "sm1.bin"
+
+[[companion]]
+id = "zoom"
+dir = "neogeo/zoom"
+file = "000-lo.lo"
+released = true
+
+# MVS container: every region under the names emulators use; EU (sp-s2.sp1) is MAME's first BIOS and the default.
+[[container]]
+name = "neogeo.zip"
+system = "mvs"
+[[container.member]]
+name = "sp-s2.sp1"
+from = "mvs.bin"
+swap16 = true
+
+[[container.member]]
+name = "sp-u2.sp1"
+from = "mvs-us.bin"
+swap16 = true
+
+[[container.member]]
+name = "japan-j3.bin"
+from = "mvs-jp.bin"
+swap16 = true
+
+[[container.member]]
+name = "sp-s3.sp1"
+from = "mvs-as.bin"
+swap16 = true
+
+[[container.member]]
+name = "sp-45.sp1"
+from = "mvs-as.bin"
+swap16 = true
+
+[[container.member]]
+name = "neo-epo.bin"
+from = "aes.bin"
+swap16 = true
+
+[[container.member]]
+name = "neo-po.bin"
+from = "aes-jp.bin"
+swap16 = true
+
+[[container.member]]
+name = "sm1.sm1"
+companion = "sm1"
+
+[[container.member]]
+name = "sfix.sfix"
+companion = "sfix"
+
+[[container.member]]
+name = "000-lo.lo"
+companion = "zoom"
+
+# AES container: neo-epo.bin (EU, every region but JP) and neo-po.bin (JP); the US and Asia AES images stay under reliabios/neogeo/ only.
+[[container]]
+name = "aes.zip"
+system = "aes"
+
+[[container.member]]
+name = "neo-epo.bin"
+from = "aes.bin"
+swap16 = true
+
+[[container.member]]
+name = "neo-po.bin"
+from = "aes-jp.bin"
+swap16 = true
+
+[[container.member]]
+name = "000-lo.lo"
+companion = "zoom"
