@@ -17,10 +17,10 @@ version = "0.1.7"
 "a7800-pal.bin" = "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef"
 
 [coleco]
-version = "1.0.4"
+version = "1.0.6"
 
 [coleco.sha256]
-"colecovision.bin" = "106e90b90738f5d4ae6318381fae71d6ea71fe68ba504e748380b3ef73571378"
+"colecovision.bin" = "0acf993e993ffb2571186069c9e7a4d0153349f0310a9ff7380799a6365432ca"
 
 [fds]
 version = "0.1.16"

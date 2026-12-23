@@ -2,7 +2,7 @@
  * Power-up: the reset path in bios.S tests the header; everything else is here. A `55 AA` cartridge starts at once with no
  * other state touched. Anything else initialises the console and shows the reliaBIOS boot screen: the brand's Grow animation (its mark and wordmark,
  * generated at build time into boot_data.inc from branding/), the cartridge's lines, then the hand-off with the documented hand-off state.
- * The screen stays up BOOT_TOTAL frames (the cart marker reads at frame 770): the animation at its full length, then the finished picture holds. */
+ * The screen stays up BOOT_TOTAL frames (the expected boot length): the animation at its full length, then the finished picture holds. */
 	.equ BOOT_TOTAL, 755	/* boot-screen frames; the cart marker reads at frame 770 on the headless core (15 frames of start-up and hand-off around the screen) */
 	.text
 	.equ BV_PREV, BOOT_VARS		/* the four bar widths drawn last frame */
@@ -14,9 +14,10 @@
 	.equ BV_NW, BOOT_VARS+9		/* its new width */
 	.equ BV_M, BOOT_VARS+10		/* the column's pixel mask */
 	.equ BV_RM, BOOT_VARS+11	/* the row mask of the tile row being drawn */
-	.equ BV_SIZE, 0x35		/* the block borrowed from the stack area: saved to VRAM at the start, put back before the hand-off */
+	.equ BV_SIZE, 0x35		/* the block borrowed from the stack area: saved to VRAM at the start, put back before the hand-off (Open 28) */
 	.equ BV_SAVE, 0x0800		/* where in VRAM the block waits: just above the pattern generators, cleared again with them before the hand-off */
 
+	.section .tN,"ax"
 	.global boot_screen
 boot_screen:
 	call TURN_OFF_SOUND
@@ -112,11 +113,11 @@ bs_hold:
 bs_done:
 	ld bc,0x0180		/* display off, then put the hand-off state in place without anything showing */
 	call WRITE_REGISTER
-	ld hl,BOOT_VARS		/* the borrowed RAM goes back to its power-on bytes */
+	ld hl,BOOT_VARS		/* Open 28: the borrowed RAM goes back to its power-on bytes */
 	ld de,BV_SAVE
 	ld bc,BV_SIZE
 	call READ_VRAM
-	/* VRAM at hand-off differs from a clear only where the picture of a title screen does: the pattern codes above the
+	/* Open 30: VRAM at hand-off differs from a clear only where the picture of a title screen does: the pattern codes above the
 	 * first 16 logo codes are blank again, the colour table is set for groups 3 to 17 only, the name table holds the cartridge's lines on rows 14, 16 and 21. */
 	xor a
 	ld hl,0x0000+(BR_MARK_CODE+16)*8
@@ -136,7 +137,7 @@ bs_done:
 	call FILL_VRAM
 	ld ix,rows_final
 	call draw_title		/* the last VRAM data access: the read-ahead buffer holds a title byte */
-	/* the frame flag is set when the cartridge starts. Nothing reads the status from here on; one frame at the slowest rate passes. */
+	/* Open 31: the frame flag is set when the cartridge starts. Nothing reads the status from here on; one frame at the slowest rate passes. */
 	ld bc,2500
 bs_flag:
 	dec bc
@@ -147,7 +148,7 @@ bs_flag:
 	call WRITE_REGISTER
 	ld hl,4
 	ld (SAVED_COUNT),hl	/* what the last table write leaves; harmless to a game */
-/* The words the title step leaves at $73AD-$73B4, laid out by pushes: 8 (the pattern entry's bytes), the second segment's
+/* The words the expected title step leaves at $73AD-$73B4, laid out by pushes: 8 (the pattern entry's bytes), the second segment's
  * length, 4 (the year line's width) and the address of the third segment. $73A9-$73AC are not written. */
 	ld hl,GAME_NAME
 	call seg_len
@@ -170,6 +171,7 @@ bs_flag:
 	cp 0x80
 	jp (hl)
 
+	.section .tD,"ax"
 rows_anim:			/* the title lines' rows while the animation plays, below the wordmark */
 	.byte 17, 19, 21
 rows_final:			/* and the rows the cartridge's lines keep at hand-off */
@@ -248,6 +250,7 @@ ci_db:
 	ld (S1_C1),a
 	ret
 
+	.section .tC,"ax"
 /* The cartridge's title: three lines "A/B/C" centred on the rows IX points at. Registers only: no RAM. */
 draw_title:
 	ld hl,GAME_NAME
@@ -291,6 +294,7 @@ dt_next:
 	jr nz,dt_part
 	ret
 
+	.section .tD,"ax"
 /* HL = a segment of the title: B = its length (at most 32, ends at a '/' or a NUL with no '/' after it in the window), HL = past it and past the '/' that ends it. */
 seg_len:
 	ld b,0
@@ -300,7 +304,7 @@ sl_next:
 	jr z,sl_sep
 	or a
 	jr nz,sl_cnt
-	call sl_nul		/* a 00 counts when a '/' follows in the window, as documented */
+	call sl_nul		/* a 00 counts when a '/' follows in the window, as programs expect */
 	ret nz
 sl_cnt:
 	inc hl
@@ -327,6 +331,7 @@ sl_nul:
 	ret
 	.text
 
+	.section .tD,"ax"
 /* HL = a frame record (four bar widths, the word step). Draws what changed. */
 render_frame:
 	push hl
@@ -385,6 +390,7 @@ rf_skip:
 	djnz rf_bar
 	ret
 
+	.section .tN,"ax"
 /* IX = the bar, B = old width, C = new width: redraws the tile columns the bar's right edge moved through. */
 draw_bar:
 	ld a,c
@@ -504,5 +510,6 @@ db_put:
 	ld a,b
 	ld (BV_TC),a
 	jp db_col
+	.section .tK,"ax"
 mask_tab:			/* the pixels from column n to the right, n = 0 to 8 */
 	.byte 0xFF, 0x7F, 0x3F, 0x1F, 0x0F, 0x07, 0x03, 0x01, 0x00

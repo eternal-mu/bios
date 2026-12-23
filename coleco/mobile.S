@@ -5,8 +5,8 @@
  * Work buffer: +0 Y and 7, +1 shift count, +2 colour byte, +3 flags (bit 7 bitmap mode, bit 1 colour replace, bit 0 pattern replace), +4 old status byte,
  * +5 first name, +6 the old record (column, row, nine names), +17 the new column and row, +19 the nine background names, +28 + 8k the nine cell patterns,
  * +100 the four staged patterns (the frame record is read at +124 first), +132 the colour buffer. */
-/* Placement: the image's free space between the pinned entry points (bios.ld .gap3 to .gap9) and the sound and Pascal gaps hold the code; each chunk ends with a jump to the next step. */
-	.section .gap3,"ax"
+/* Placement: the image's free space between the pinned entry points (bios.ld .gap3 to .gap9, .gap3 split around the entries at $0213 and $023B) and the sound and Pascal gaps hold the code; each chunk ends with a jump to the next step. */
+	.section .tD,"ax"			/* the helpers sit in the text segment: the gap3 pieces hold the entries $0213 and $023B between them */
 
 /* mob_wb: HL = work buffer + A. Keeps DE. */
 mob_wb:
@@ -43,8 +43,63 @@ mob_store:
 	ldir
 	ret
 
-/* Front half through PUTOBJ (IX = record, B = parameter): steps 1 and 2, then W and the first name from the pattern-name... colour table entries as the
- * the documented front half does (the word at VRAM_ADDR_TABLE+8 and the byte at VRAM_ADDR_TABLE+10). */
+	.section .gap3,"ax"
+/* PM2 ($0AE0 jumps here): IX = the record, the header pointer on the top of the stack, steps 1 and 2 done by the game's front half. */
+	.global PUT_MOBILE_PM2_
+PUT_MOBILE_PM2_:
+	ld l,(ix+4)
+	ld h,(ix+5)		/* W */
+	ld a,(ix+6)		/* the first name */
+	pop ix			/* the header pointer */
+
+/* Steps 3 to 14. IX = header, HL = W, A = first name. Frame on the stack: (ix+0) the header, (ix+2) W. */
+mob_draw:
+	push hl
+	push ix
+	ld ix,0
+	add ix,sp
+	ld iy,(WORK_BUFFER)
+	ld (iy+5),a		/* step 3: the first name */
+	ld e,(ix+2)		/* step 4: the old record from W into +6 */
+	ld d,(ix+3)
+	ld a,6
+	call mob_wb
+	ld bc,11
+	call mob_fetch
+	jp mob_step5
+	.section .gap3c,"ax"
+mob_step5:
+	ld iy,(WORK_BUFFER)	/* step 5: the object's own names out of the background */
+	ld a,19
+	call mob_wb
+	ld b,9
+	ld c,(iy+5)
+m5_loop:
+	ld a,(hl)
+	sub c
+	cp 18
+	jr nc,m5_next
+	cp 9
+	jr c,m5_idx
+	sub 9
+m5_idx:
+	add a,8
+	push hl
+	ld e,a
+	ld d,0
+	push iy
+	pop hl
+	add hl,de
+	ld a,(hl)
+	pop hl
+	ld (hl),a
+m5_next:
+	inc hl
+	djnz m5_loop
+	jp mob_step6
+
+/* Front half through PUTOBJ (IX = record, B = parameter): steps 1 and 2, then W and the first name from the pattern-name... colour table entries, as
+ * the front half does (the word at VRAM_ADDR_TABLE+8 and the byte at VRAM_ADDR_TABLE+10). */
 	.global mob_putobj
 mob_putobj:
 	ld l,(ix+0)
@@ -95,57 +150,10 @@ mob_putobj:
 	ld hl,(VRAM_ADDR_TABLE+8)	/* W: the colour table offset */
 	ld a,(VRAM_ADDR_TABLE+10)	/* the first name: the byte after it */
 	pop ix			/* the header pointer */
-	jr mob_draw
+	jp mob_draw
 
-/* PM2 ($0AE0 jumps here): IX = the record, the header pointer on the top of the stack, steps 1 and 2 done by the game's front half. */
-	.global PUT_MOBILE_PM2_
-PUT_MOBILE_PM2_:
-	ld l,(ix+4)
-	ld h,(ix+5)		/* W */
-	ld a,(ix+6)		/* the first name */
-	pop ix			/* the header pointer */
-
-/* Steps 3 to 14. IX = header, HL = W, A = first name. Frame on the stack: (ix+0) the header, (ix+2) W. */
-mob_draw:
-	push hl
-	push ix
-	ld ix,0
-	add ix,sp
-	ld iy,(WORK_BUFFER)
-	ld (iy+5),a		/* step 3: the first name */
-	ld e,(ix+2)		/* step 4: the old record from W into +6 */
-	ld d,(ix+3)
-	ld a,6
-	call mob_wb
-	ld bc,11
-	call mob_fetch
-	ld iy,(WORK_BUFFER)	/* step 5: the object's own names out of the background */
-	ld a,19
-	call mob_wb
-	ld b,9
-	ld c,(iy+5)
-m5_loop:
-	ld a,(hl)
-	sub c
-	cp 18
-	jr nc,m5_next
-	cp 9
-	jr c,m5_idx
-	sub 9
-m5_idx:
-	add a,8
-	push hl
-	ld e,a
-	ld d,0
-	push iy
-	pop hl
-	add hl,de
-	ld a,(hl)
-	pop hl
-	ld (hl),a
-m5_next:
-	inc hl
-	djnz m5_loop
+	.section .gap3b,"ax"
+mob_step6:
 	ld a,17			/* step 6: the new record to W */
 	call mob_wb
 	ld e,(ix+2)

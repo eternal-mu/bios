@@ -5,7 +5,7 @@ name = "coleco"
 title = "ColecoVision (OS-7), Z80 side"
 arch = "z80"
 licence = "MPL-2.0 AND OFL-1.1"
-version = "1.0.4"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+version = "1.0.6"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
 released = true     # true: in the stable zip, and the version is 1.0.0 or later
 # Files outside coleco/ listed here are inputs of this BIOS: the boot visuals are generated from the shared brand sources at build time.
 sources = ["coleco/bios.S", "coleco/boot.S", "coleco/ctrl.S", "coleco/gfx.S", "coleco/mobile.S", "coleco/obj.S", "coleco/pascal.S", "coleco/snd.S", "coleco/timer.S", "coleco/util.S", "coleco/vdp.S", "coleco/defs.inc", "coleco/gen_boot.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/fonts/PressStart2P-Regular.ttf", "coleco/bios.ld", "coleco/build.sh"]

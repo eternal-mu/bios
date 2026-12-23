@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Timers: a table of three-byte entries, flags then a count (short: count and reload bytes; long one-shot: a 16-bit count;
- * long repeating: a pointer to a four-byte block of current and initial counts). */
+ * long repeating: a pointer to a four-byte block of current and original counts). */
 	.text
 
+	.section .tF,"ax"
 	.global INIT_TIMER
 INIT_TIMER:			/* HL = table, DE = data block base; returns them swapped */
 	ld (TIMER_TABLE_BASE),hl
@@ -11,6 +12,7 @@ INIT_TIMER:			/* HL = table, DE = data block base; returns them swapped */
 	ex de,hl
 	ret
 
+	.section .tD,"ax"
 	.global REQUEST_SIGNAL
 REQUEST_SIGNAL:			/* HL = length, A non-zero = repeating. Returns A = the timer number */
 	ld c,a
@@ -91,6 +93,7 @@ rs_ret:
 	ld a,b
 	ret
 
+	.section .gap6,"ax"
 /* Finds timer number B: HL = its entry, carry set if the number is beyond the end marker. */
 timer_entry:
 	ld hl,(TIMER_TABLE_BASE)
@@ -110,6 +113,7 @@ te_beyond:
 	scf
 	ret
 
+	.section .tD,"ax"
 	.global TEST_SIGNAL
 TEST_SIGNAL:			/* A = timer number. A = 1 (Z clear) when done, else 0 (Z set); a done one-shot is freed */
 	ld b,a
@@ -133,6 +137,7 @@ ts_none:
 	xor a
 	ret
 
+	.section .tG,"ax"
 	.global FREE_SIGNAL
 FREE_SIGNAL:			/* A = timer number */
 	ld b,a
@@ -220,6 +225,7 @@ fs_mark:
 	ld (hl),a
 	ret
 
+	.section .tA,"ax"
 	.global TIME_MGR
 TIME_MGR:			/* counts every timer down by one; call once a frame */
 	ld hl,(TIMER_TABLE_BASE)

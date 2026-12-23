@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * reliaBIOS ColecoVision OS-7 replacement. Written from public documentation only.
 
- * entry points, each a jump to its code below), .text $0B00 (code and data), .ctab $1F61 (the 53-slot jump table, three bytes per `jp nn`, ending exactly at $1FFF).
+ * entry points, each a jump to its code below), .tA to .tN from $0B00 (code and data, split around the entry stubs at fixed routine addresses; each source block names its segment), .ctab $1F61 (the 53-slot jump table, three bytes per `jp nn`, ending exactly at $1FFF).
  * Files: defs.inc (ports, RAM, header), vdp.S, ctrl.S, timer.S, snd.S, util.S, obj.S (objects), mobile.S (the mobile object and PM2), pascal.S (the Pascal slots), boot.S, and boot_data.inc (generated
  * by gen_boot.py from branding/ at every build, never committed).
  */
@@ -27,9 +27,8 @@ reset:	jp reset_main		/* the rest of the reset path is in .text: RST 08h sits ei
 	jp 0x801B
 	.org 0x38
 	jp 0x801E		/* IRQ_INT_VECT */
-	.org 0x66
+	.section .vect2,"ax"		/* $0066: bios.ld; $003B to $0065 hold RAND_GEN (.rand) */
 nmi:	jp 0x8021		/* NMI_INT_VECT: a bare jump, no register saved, no status read */
-	.org 0x69
 	.global america
 america:	.byte 0x3C	/* 60 = NTSC, 50 = PAL. Emulator cores overwrite this byte at reset. */
 	.global ascii_table_ptr
@@ -42,6 +41,9 @@ number_table_ptr:	.word br_chars+(48-BR_FIRST_CODE)*8
 	.section .fx1,"ax"
 	.global FREQ_SWEEP
 FREQ_SWEEP:	jp FREQ_SWEEP_
+	nop
+	.global FREQ_SWEEP_RET
+FREQ_SWEEP_RET:	ret		/* FREQ_SWEEP + 4 ($0100): a cart that returns here with a stack word that is data to it runs this and goes on */
 	.section .fx2,"ax"
 	.global ATN_SWEEP
 ATN_SWEEP:	jp ATN_SWEEP_
@@ -79,7 +81,57 @@ CALC_OFFSET:	jp CALC_OFFSET_
 	.global PM2
 PM2:	jp PUT_MOBILE_PM2_
 
-	.text
+/* Entry addresses carts call, jump or return into instead of the jump table (each section sits at its address in bios.ld).
+ * RAND_GEN itself starts at $003B (.rand); every other entry is a jump to the routine the slot jumps to. */
+	.macro entry name, addr, target
+	.section .e\addr,"ax"
+	.global ENTRY_\name
+ENTRY_\name:	jp \target
+	.endm
+	entry SOUND_INIT, 0213, SOUND_INIT
+	entry TURN_OFF_SOUND, 023B, TURN_OFF_SOUND
+	entry CONTROLLER_RESET, 1105, controller_init
+	entry CONTROLLER_SCAN, 114A, CONTROLLER_SCAN
+	entry DECODER, 118B, DECODER
+	entry FILL_VRAM, 18D4, FILL_VRAM
+	entry MODE_1, 18E9, MODE_1
+	entry MODE_1_TAIL, 18F7, mode1_tail		/* MODE_1 without registers 0 and 1 */
+	entry PUT_VRAM, 1C27, PUT_VRAM
+	entry PUT_VRAM_PATH, 1C4F, pv_normal		/* PUT_VRAM past the multiplexed-sprite test */
+	entry WRITE_REGISTER, 1CCA, WRITE_REGISTER
+	entry WRITE_VRAM, 1D01, WRITE_VRAM
+	entry READ_VRAM, 1D3E, READ_VRAM
+	.section .e1968,"ax"		/* the title delay: HL = $1700 units, then the busy-wait below */
+	.global ENTRY_TITLE_DELAY
+ENTRY_TITLE_DELAY:
+	ld hl,0x1700
+	.section .e196B,"ax"		/* busy-wait: HL units (HL = 0 is 65,536), 7,686 T-states each; out HL = DE = A = 0, F = $44. The unit's loop continues at $196E */
+	.global ENTRY_DELAY
+ENTRY_DELAY:
+delay_unit:
+	ld de,255
+	.section .e196E,"ax"
+delay_spin:
+	dec de
+	ld a,d
+	or e
+	jr nz,delay_spin
+	dec hl
+	ld a,h
+	or l
+	jr nz,delay_unit
+	ret
+
+	.section .e1AE1,"ax"		/* the third option-digit writer: PUT_VRAM(A = 2, DE as the cart left it, IY = 1, HL = a ROM byte holding $34), and its RET */
+	.global ENTRY_OPTION_DIGIT
+ENTRY_OPTION_DIGIT:
+	ld hl,e1ae1_digit
+	ld iy,1
+	ld a,2
+	jp PUT_VRAM
+e1ae1_digit:	.byte 0x34
+
+	.section .tD,"ax"
 reset_main:
 	di
 	ld sp,STACK
@@ -102,6 +154,7 @@ reset_main:
 	.include "pascal.S"
 	.include "mobile.S"
 	.include "boot.S"
+	.section .tA,"ax"
 	.include "boot_data.inc"
 
 	.section .ctab,"ax"

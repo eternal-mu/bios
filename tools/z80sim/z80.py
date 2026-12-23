@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""z80: a small Z80 core for tests of the reliaBIOS Z80 images.
+"""z80: a small Z80 core for candidate-only tests of the reliaBIOS Z80 images.
 
 Written from the public instruction set (opcode map and documented flag rules), with documented T-state counts. It is not an
 emulator for games: it runs the subset of instructions the reliaBIOS images use and raises NotImplementedError on any other opcode,
@@ -321,6 +321,10 @@ class CPU:
             if z == 6:  # ALU A,n
                 self.alu(y, self.fetch())
                 return 7
+            if z == 7:  # RST y*8
+                self.push(self.pc)
+                self.pc = y * 8
+                return 11
         if op == 0xED:
             return self._ed(self.fetch())
         raise NotImplementedError(f"opcode {op:02X} at {(self.pc - 1) & 0xFFFF:04X}")
@@ -347,6 +351,16 @@ class CPU:
                 self.set8(r, v)
             self.f = (self.f & C) | (v & S) | (Z if v == 0 else 0) | (PV if parity(v) else 0)
             return 4
+        if op & 0xCF == 0x43:  # LD (nn),rr
+            nn = self.fetch16()
+            v = self.get16(op >> 4 & 3)
+            self.bus.write(nn, v & 0xFF)
+            self.bus.write((nn + 1) & 0xFFFF, v >> 8)
+            return 20
+        if op & 0xCF == 0x4B:  # LD rr,(nn)
+            nn = self.fetch16()
+            self.set16(op >> 4 & 3, self.bus.read(nn) | self.bus.read((nn + 1) & 0xFFFF) << 8)
+            return 20
         raise NotImplementedError(f"opcode ED {op:02X}")
 
     def _index(self, use_iy):

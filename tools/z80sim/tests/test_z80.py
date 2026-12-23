@@ -114,6 +114,27 @@ class Flow(unittest.TestCase):
         cpu, _ = run(bytes([0x17]), 1, a=0x01, f=0)
         self.assertEqual((cpu.a, cpu.f & z.C), (0x02, 0))
 
+    def test_rst_08_pushes_the_return_address_and_jumps(self):
+        bus = Bus(bytes([0x00, 0xCF]))
+        cpu = z.CPU(bus)
+        cpu.sp = 0x9000
+        cpu.step(); cpu.step()
+        self.assertEqual((cpu.pc, cpu.sp, bus.t), (0x08, 0x8FFE, 4 + 11))
+        self.assertEqual((bus.mem[0x8FFE], bus.mem[0x8FFF]), (0x02, 0x00))
+
+    def test_ed_43_stores_bc_and_ed_4b_loads_it_back(self):
+        cpu, bus = run(bytes([0xED, 0x43, 0x00, 0x80]), 1, b=0x12, c=0x34)
+        self.assertEqual((bus.mem[0x8000], bus.mem[0x8001], bus.t, cpu.pc), (0x34, 0x12, 20, 4))
+        cpu, bus = run(bytes([0xED, 0x4B, 0x00, 0x80]), 1)
+        self.assertEqual((cpu.bc, bus.t), (0, 20))
+        bus = Bus(bytes([0xED, 0x4B, 0x00, 0x80])); bus.mem[0x8000:0x8002] = b"\x78\x56"
+        cpu = z.CPU(bus); cpu.step()
+        self.assertEqual(cpu.bc, 0x5678)
+
+    def test_ed_73_stores_sp(self):
+        cpu, bus = run(bytes([0xED, 0x73, 0x10, 0x80]), 1, sp=0xABCD)
+        self.assertEqual((bus.mem[0x8010], bus.mem[0x8011]), (0xCD, 0xAB))
+
     def test_unimplemented_opcode_raises(self):
         with self.assertRaises(NotImplementedError):
             run(bytes([0xCB, 0x00]), 1)

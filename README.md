@@ -45,7 +45,7 @@ State: **released** (in the stable zip, 1.0 or later), **in progress** (an image
 | `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.5 | released | Done |
 | `lynx/` | Atari Lynx | 65C02 | `lynxboot.img` | 1.0.1 | released | Done |
 | `odyssey2/` | Odyssey² / Videopac G7000 | 8048 | `o2rom.bin` | 1.0.1 | released | Done |
-| `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.4 | released | Done |
+| `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.6 | released | Done |
 | `a7800/` | Atari 7800 (NTSC and PAL) | 6502 | `7800 BIOS (U).rom`, `(E).rom` | 0.1.7 | in progress | In progress |
 | `fds/` | Famicom Disk System | 6502 | `disksys.rom` | 0.1.16 | in progress | In progress |
 | `intv/` | Intellivision (Executive ROM and GROM) | CP1610 | `exec.bin`, `grom.bin` | 0.1.13 | planned | Builds and compares with `prebuilt/`; not released: no emulator boot check passes yet |

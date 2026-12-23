@@ -6,6 +6,7 @@
  * The sprite objects (PUT0SPRITE, PUT1SPRITE) follow The mobile object and PM2 are in mobile.S. */
 	.text
 
+	.section .tD,"ax"
 	.global ACTIVATE
 ACTIVATE:			/* HL = object record, carry = also copy the generators to VRAM; IX is kept (the public contract lists AF, HL, DE, BC and IY as changed) */
 	push ix
@@ -191,6 +192,7 @@ act_cb_loop:
 	inc de
 	djnz act_cb_loop
 	ret
+	.section .tJ,"ax"
 act_sprite:			/* types 2 and 3: no marker */
 	ld a,(ix+1)
 	add a,(ix+4)
@@ -207,6 +209,7 @@ act_sprite:			/* types 2 and 3: no marker */
 	pop iy
 	ld a,1
 	jp PUT_VRAM
+	.section .tD,"ax"
 act_complex:			/* the sub-records, each activated with the same carry */
 	ld a,(ix+0)
 	rrca
@@ -315,6 +318,7 @@ wr_done:
 	ld (DEFER_WRITES),a
 	ret
 
+	.section .tH,"ax"
 /* Draws one object now. IX = record, B = the parameter byte. */
 draw_obj:
 	ld l,(ix+0)
@@ -437,7 +441,7 @@ ps_rsave:
 	call ps_header
 	call GET_BKGRND		/* the new background, saved before the frame is drawn */
 	jr ps_draw
-ps_vram:			/* W in VRAM space: the same through the work buffer, with the byte counts of the VRAM-space write */
+ps_vram:			/* W in VRAM space: the same through the work buffer, with the byte counts programs see */
 	ld hl,(WORK_BUFFER)
 	ld bc,4
 	ld iy,0
@@ -513,6 +517,7 @@ ps_draw:
 	add hl,sp
 	ld sp,hl
 	ret
+	.section .tD,"ax"
 ps_dims:			/* C = columns, B = rows from the frame on the stack (past this call's return address) */
 	ld iy,2
 	add iy,sp
