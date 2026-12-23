@@ -400,6 +400,15 @@ def release_json(root, built, version, cfgs, plans=None):
     return out
 
 
+def legal_text(root):
+    """The README's `## Legal` section, so the zip and the repository say the same thing."""
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        m = re.search(r"^## Legal\n.*?(?=^## |\Z)", f.read(), re.M | re.S)
+    if not m:
+        raise ValueError("README.md has no `## Legal` section")
+    return m.group(0).rstrip()
+
+
 def readme_text(root, built, version, cfgs, plans=None, ch=STABLE):
     """A zip's how-to-use README, generated from bios.toml so the root names and versions live in one place. `ch` is the zip's channel:
     the unstable zip says plainly that its in-progress BIOSes are unfinished and lists each one's version."""
@@ -444,6 +453,7 @@ def readme_text(root, built, version, cfgs, plans=None, ch=STABLE):
             f"Check the download with `sha256sum -c {INNER}/SHA256SUMS` from the unzipped folder. Licence: `{INNER}/LICENSE` (MPL-2.0). Source: https://github.com/eternal-mu/bios (MPL-2.0 section 3.2).", "",
             f"The text and boot-screen glyphs in these images are converted from the Press Start 2P font, Copyright 2012 The Press Start 2P Project Authors, "
             f"under the SIL Open Font License 1.1 (`{INNER}/{FONT_LICENSE}`); that font data stays under the OFL.", ""]
+    out += [legal_text(root), ""]
     return "\n".join(out)
 
 

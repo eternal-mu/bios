@@ -99,6 +99,7 @@ class LayoutTest(unittest.TestCase):
                           "system": bios, "region": "eu"} for i in imgs]
             open(os.path.join(self.root, bios, "manifest.json"), "w").write(json.dumps({"bios": bios, "version": VERSIONS[bios], "images": imgs_meta}))
         open(os.path.join(self.root, "LICENSE"), "w").write("MPL-2.0")
+        open(os.path.join(self.root, "README.md"), "w").write("# x\n\nIntro.\n\n## Legal\n\nLegal words.\n\n## After\n\nNot this.\n")
         open(os.path.join(self.root, "CHANGELOG.md"), "w").write(CHANGELOG)
         os.makedirs(os.path.join(self.root, "branding", "fonts"))
         open(os.path.join(self.root, "branding", "fonts", "PressStart2P-OFL.txt"), "w").write("Copyright font authors\nSIL OPEN FONT LICENSE")
@@ -138,6 +139,18 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("Press Start 2P", text)
         self.assertIn("SIL Open Font License 1.1", text)
         self.assertIn("`reliabios/FONT-LICENSE.txt`", text)
+
+    def test_both_zips_end_with_the_repository_readmes_legal_section_only(self):
+        release.layout(self.root, self.built, "1.2.3", self.out)
+        for unstable in (False, True):
+            text = (self.zip(True) if unstable else self.zip()).read("reliabios/README.md").decode()
+            self.assertTrue(text.rstrip().endswith("## Legal\n\nLegal words."), text[-200:])
+            self.assertNotIn("Not this", text)
+
+    def test_a_readme_without_a_legal_section_stops_the_release(self):
+        open(os.path.join(self.root, "README.md"), "w").write("# x\n")
+        with self.assertRaisesRegex(ValueError, "Legal"):
+            release.layout(self.root, self.built, "1.2.3", self.out)
 
     def test_stable_readme_lists_versions_and_root_names_not_the_unfinished(self):
         release.layout(self.root, self.built, "1.2.3", self.out)
@@ -298,6 +311,7 @@ class ContainerTest(unittest.TestCase):
                 for f, d in G_IMAGES.items()]
         open(os.path.join(self.root, "gamma", "manifest.json"), "w").write(json.dumps({"bios": "gamma", "version": "1.0.0", "images": meta}))
         open(os.path.join(self.root, "LICENSE"), "w").write("MPL-2.0")
+        open(os.path.join(self.root, "README.md"), "w").write("# x\n\nIntro.\n\n## Legal\n\nLegal words.\n\n## After\n\nNot this.\n")
         os.makedirs(os.path.join(self.root, "branding", "fonts"))
         open(os.path.join(self.root, "branding", "fonts", "PressStart2P-OFL.txt"), "w").write("OFL")
         open(os.path.join(self.root, "CHANGELOG.md"), "w").write(CHANGELOG)

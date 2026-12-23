@@ -43,3 +43,9 @@ Neo Geo emulators expect a zip with several files: see `neogeo/README.md`. Each 
 ## Build it
 
 `./check.sh <bios>` builds one system and compares the result with `prebuilt/`; `./check.sh` does them all. You need bash, make, Python 3.11 or later and the system's cross tools, and `build/toolchains.sh <arch>` says how to install those.
+
+## Legal
+
+reliaBIOS is an independent, clean-room project. Its code is written from functional descriptions of how each system behaves, not from original BIOS code, and it contains no copied BIOS code. Where a system or its software checks for a specific value, that value is included only for compatibility.
+
+This project isn't affiliated with or endorsed by any console maker. Product names and trademarks belong to their owners and are used only to say what the software works with. The software is provided as is, under the terms in `LICENSE`.
