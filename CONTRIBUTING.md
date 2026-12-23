@@ -42,9 +42,31 @@ Run `./check.sh` before you push. CI runs the same script per changed BIOS.
 - **Versions:** every change that alters `prebuilt/` bytes bumps that BIOS's `[bios] version` and adds a `### <bios> <version>` CHANGELOG section (one bullet).
 - **CHANGELOG entries are release notes for users** (`tools/guard/changelog.py` enforces it): each is a single-line `- ` bullet, a fragment of at most 12 words, with no work status (pass counts, "in progress"). Detail goes in commit messages and each BIOS's README.
 
-**Add a BIOS:** follow "Adding a BIOS" in `README.md`.
+**Release (maintainers):** put the notes under `Unreleased`, then `scripts/release.sh <version>` from a clean `main`, or run the Release workflow. See "CI and releases" in `tools/release/README.md`.
 
-**Release (maintainers):** put the notes under `Unreleased`, then `scripts/release.sh <version>` from a clean `main`, or run the Release workflow. See "CI and releases" in `README.md`.
+## Where things are
+
+| Path | What |
+|---|---|
+| `<bios>/` | one BIOS: sources, `build.sh`, linker script, `bios.toml` (manifest inputs), `pins.toml`, `prebuilt/`, `manifest.json` |
+| `build/` | `toolchains.sh <m68k\|mipsel\|arm\|sh\|6502\|z80>` finds the cross binutils, or cc65 for 6502 (prints an install line on a miss); `toolchains.sh 8048` (or `cp1610`) the Macroassembler AS, which `install-asl.sh` builds user-level; `<arch>.mk` flags; `repro.sh <bios dir>` reproducibility check |
+| `tools/romfix/` | `pad`, `checksum` (none, bytesum, crc32), `pin-check` (call-table slots against the ELF symbols) |
+| `tools/manifest/` | `manifest.json` generator and staleness check |
+| `testcarts/` | test programs for the emulator boot checks |
+| `tools/emuboot/` | boots each BIOS's test carts on pinned headless emulators (CI `emu` and `dropin` jobs, `./check.sh --emu`) |
+| `tools/guard/` | guards: no BIOS images, licence headers, CHANGELOG form, term check |
+| `tools/release/` | changelog section and promotion, release asset layout and `release.json`, CI plan (changed BIOS dirs) |
+| `scripts/release.sh` | cut a release |
+| `check.sh` | the whole gate: toolchain, build, built == prebuilt, pin-check, repro, manifest, unit tests |
+
+## Adding a BIOS
+
+1. Sources, a linker script, and a `<bios>/build.sh [outdir]` that calls `build/toolchains.sh <arch>` and `make -f build/<arch>.mk` (see `neogeo/build.sh`); keep `KEEP_ELF=<dir>` support.
+2. `<bios>/pins.toml`: the call-table slots programs depend on (slot address and symbol).
+3. `<bios>/bios.toml`: name, arch, licence, `version` (0.1.0 to start; `released = true` and 1.0.0 once finished), sources, images (file, system, region, `default = true` on one), and `root_name` if an emulator loads a single file from its system folder.
+4. Build, copy images to `prebuilt/`, then `python3 tools/manifest/manifest.py generate <bios>`.
+5. `python3 tools/release/release.py versions update` (records the version and hashes in `versions.lock`), a `### <bios> <version>` section in `CHANGELOG.md`.
+6. `./check.sh` must pass.
 
 ## What we can't accept
 
