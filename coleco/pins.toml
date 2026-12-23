@@ -284,3 +284,77 @@ address = 0x08C0
 [[symbol]]
 name = "PM2"
 address = 0x0AE0
+
+# Direct entries carts use instead of the jump table: the routine itself or a jump to it, at its fixed address.
+
+[[symbol]]
+name = "RAND_GEN"
+address = 0x003B
+
+[[symbol]]
+name = "ENTRY_SOUND_INIT"
+address = 0x0213
+
+[[symbol]]
+name = "ENTRY_TURN_OFF_SOUND"
+address = 0x023B
+
+[[symbol]]
+name = "ENTRY_CONTROLLER_RESET"
+address = 0x1105
+
+[[symbol]]
+name = "ENTRY_CONTROLLER_SCAN"
+address = 0x114A
+
+[[symbol]]
+name = "ENTRY_DECODER"
+address = 0x118B
+
+[[symbol]]
+name = "ENTRY_FILL_VRAM"
+address = 0x18D4
+
+[[symbol]]
+name = "ENTRY_MODE_1"
+address = 0x18E9
+
+[[symbol]]
+name = "ENTRY_MODE_1_TAIL"
+address = 0x18F7
+
+[[symbol]]
+name = "ENTRY_TITLE_DELAY"
+address = 0x1968
+
+[[symbol]]
+name = "ENTRY_DELAY"
+address = 0x196B
+
+[[symbol]]
+name = "ENTRY_PUT_VRAM"
+address = 0x1C27
+
+[[symbol]]
+name = "ENTRY_PUT_VRAM_PATH"
+address = 0x1C4F
+
+[[symbol]]
+name = "ENTRY_WRITE_REGISTER"
+address = 0x1CCA
+
+[[symbol]]
+name = "ENTRY_WRITE_VRAM"
+address = 0x1D01
+
+[[symbol]]
+name = "ENTRY_READ_VRAM"
+address = 0x1D3E
+
+[[symbol]]
+name = "ENTRY_OPTION_DIGIT"
+address = 0x1AE1
+
+[[symbol]]
+name = "FREQ_SWEEP_RET"
+address = 0x0100

@@ -18,11 +18,13 @@
 	add ix,sp
 	jp gfx_loop
 	.endm
+	.section .tD,"ax"
 	primitive REFLECT_VERTICAL, xf_rv, 1
 	primitive REFLECT_HORIZONTAL, xf_rh, 1
 	primitive ROTATE_90, xf_r90, 1
 	primitive ENLARGE, xf_en, 4
 
+	.section .tK,"ax"
 /* The frame IX points at: +0 patterns written per source pattern, +2 transform, +4 AF (A at +5), +6 source, +8 destination, +10 count, +12 caller's IX. */
 gfx_loop:
 gl_next:
@@ -70,6 +72,7 @@ gl_next:
 	ld sp,hl
 	pop ix
 	ret
+	.section .tD,"ax"
 gl_xform:			/* HL = the buffer: jumps to the transform in the frame */
 	ld e,(ix+2)
 	ld d,(ix+3)
@@ -101,6 +104,7 @@ xr_i:
 	jr nz,xr_o
 	ret
 
+	.section .gap1,"ax"
 xf_rh:				/* the eight bytes in the opposite order */
 	ld d,h
 	ld e,l
@@ -118,6 +122,7 @@ xh_l:
 	djnz xh_l
 	ret
 
+	.section .gap9,"ax"
 xf_r90:				/* new byte j, bit k = old byte k, bit 7-j */
 	ld d,h
 	ld e,l
@@ -149,6 +154,7 @@ xj_l:
 	pop hl
 	ret
 
+	.section .tM,"ax"
 xf_en:				/* every bit becomes a 2 x 2 block: four patterns */
 	ld d,h
 	ld e,l
@@ -195,5 +201,6 @@ xe_i:
 	pop de
 	djnz xe_i
 	ret
+	.section .tD,"ax"
 dbl_tab:			/* each bit of a nibble twice */
 	.byte 0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F, 0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF

@@ -4,6 +4,12 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### coleco 1.0.6
+- Busy-wait delay entries answer at the addresses games call
+
+### coleco 1.0.5
+- Routines answer at the entry addresses games call directly
+
 ### lynx 1.0.1
 - Hand-off timing, RAM and zero page changes
 

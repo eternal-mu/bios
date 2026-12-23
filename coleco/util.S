@@ -2,6 +2,7 @@
  * Small public utilities at their fixed addresses and the object helpers that are specified so far. */
 	.text
 
+	.section .tD,"ax"
 	.global DECLSN_
 DECLSN_:			/* HL = pointer to a byte: its low nibble decremented, the high nibble kept. A = the new low nibble; C set if it wrapped to F */
 	push bc
@@ -50,6 +51,7 @@ DECMSN_:			/* the same for the high nibble: A = the new high nibble in its low f
 	pop bc
 	ret
 
+	.section .tE,"ax"
 	.global MSNTOLSN_
 MSNTOLSN_:			/* the high nibble copied to the low nibble */
 	push bc
@@ -68,6 +70,7 @@ MSNTOLSN_:			/* the high nibble copied to the low nibble */
 	pop bc
 	ret
 
+	.section .tD,"ax"
 	.global ADD816_
 ADD816_:			/* (HL) = (HL) + A (signed byte); HL kept */
 	push de
@@ -178,6 +181,7 @@ cc_none:
 	scf
 	ret
 
+	.section .tL,"ax"
 	.global GET_BKGRND_
 GET_BKGRND_:			/* D = Y, E = X (signed), B = rows, C = columns, HL = destination. Not clipped: columns x rows names from the name table at 32 x Y + X, 32 further each row, in reading order */
 	push hl
@@ -225,6 +229,7 @@ gb_next:
 	djnz gb_row
 	ret
 
+	.section .tD,"ax"
 	.global PUT_FRAME_
 PUT_FRAME_:			/* HL = names, E = X, D = Y, C = columns, B = rows: writes the part of the box that is on the 32 x 24 screen */
 pf_row:
@@ -272,5 +277,5 @@ INIT_WRITER:			/* A = queue size, HL = queue location */
 	ld (QUEUE_TAIL),a
 	ld (HEAD_ADDRESS),hl
 	ld (TAIL_ADDRESS),hl
-	ld (BUFFER),hl		/* the call also leaves the queue location in BUFFER (part of its contract) */
+	ld (BUFFER),hl		/* programs expect too: the queue location in BUFFER */
 	ret

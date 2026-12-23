@@ -2,6 +2,7 @@
  * VDP drivers and the table manager. Written from the TMS9918A documentation. */
 	.text
 
+	.section .tN,"ax"
 	.global WRITE_REGISTER
 WRITE_REGISTER:			/* B = register, C = value; keeps the copies of registers 0 and 1. Out: A = B (C for register 1), flags of CP 1 on B */
 	ld a,c
@@ -14,7 +15,7 @@ WRITE_REGISTER:			/* B = register, C = value; keeps the copies of registers 0 an
 	jr z,wr_r0
 	cp 1
 	jr z,wr_r1
-	nop			/* 131 T-states for the other registers */
+	nop			/* 131 T-states for the other registers: the required cost */
 	nop
 	nop
 	ret
@@ -29,17 +30,19 @@ wr_r0:
 	ld (VDP_MODE_WORD),a
 	ret
 
+	.section .tB,"ax"
 	.global READ_REGISTER
 READ_REGISTER:			/* A = the status; clears the frame flag */
 	in a,(VDP_CTRL)
 	ret
 
+	.section .gap8,"ax"
 /* WRITE_VRAM: HL = source, DE = VRAM address, BC = count. The count rule: C (0 means 256) bytes, then 256 for each B above 1 up to $80; B of $81 or more moves
  * the first pass only. Out: HL = source + count, B = 0, C = $BE, A = the address's high byte as written. No stack use beyond the return address (a game's source range may cover the
- * stack's contents); E is the pass counter. The bytes go out 39 T-states apart (the VDP's access rate): the VDP cannot take them faster. */
+ * stack's contents); E is the pass counter. The bytes go out 39 T-states apart (the required rate): the VDP cannot take them faster. */
 	.global WRITE_VRAM
 WRITE_VRAM:
-	ld a,4			/* 75 T-states: the call spends 192 T-states before the first byte */
+	ld a,4			/* 75 T-states: the call must take 192 T-states before the first byte */
 wv_pad:
 	dec a
 	jr nz,wv_pad
@@ -67,10 +70,11 @@ wv_more:
 	jr nz,wv_more
 	ret
 
+	.section .tA,"ax"
 /* READ_VRAM: HL = destination, DE = VRAM address, BC = count (the same rule). A = the address's high byte as written. */
 	.global READ_VRAM
 READ_VRAM:
-	nop			/* pad: 14 T-states */
+	nop			/* 14 T-states of 162 required */
 	nop
 	nop
 	ld a,e
@@ -96,6 +100,7 @@ rv_more:
 	jr nz,rv_more
 	ret
 
+	.section .gap2,"ax"
 /* FILL_VRAM: A = value, HL = VRAM address, DE = count (0 means 65,536). Ends by reading the status. */
 	.global FILL_VRAM
 FILL_VRAM:
@@ -112,12 +117,13 @@ fv_loop:
 	dec de
 	ld a,d
 	or e
-	nop			/* 47 T-states a byte */
+	nop			/* 47 T-states a byte: the required rate */
 	jp nz,fv_loop
 	pop bc
 	in a,(VDP_CTRL)
 	ret
 
+	.section .tI,"ax"
 /* INIT_TABLE: A = table code (0 sprite names, 1 sprite generators, 2 pattern names, 3 pattern generators, 4 colours), HL = VRAM offset. */
 	.global INIT_TABLE
 INIT_TABLE:
@@ -174,6 +180,7 @@ it_write:
 	pop hl
 	pop de
 	ret
+	.section .tD,"ax"
 it_params:			/* register, shift: sprite names, sprite generators, pattern names, pattern generators, colours */
 	.byte 5, 7
 	.byte 6, 11
@@ -217,7 +224,7 @@ vc_sh:
 	sla c
 	rl b
 	dec a
-	ex (sp),hl		/* two exchanges with the stack's top: 40 T-states a shift, the cost per place */
+	ex (sp),hl		/* two exchanges with the stack's top: 40 T-states a shift per place, the required cost */
 	ex (sp),hl
 	jr vc_sh
 vc_done:
@@ -225,7 +232,7 @@ vc_done:
 	add hl,de
 	ex de,hl
 	pop hl
-	ld a,3			/* 67 T-states more, whatever the table */
+	ld a,3			/* 67 T-states more, whatever the table (Open 12) */
 vc_pad:
 	dec a
 	jr nz,vc_pad
@@ -248,7 +255,7 @@ PUT_VRAM:
 pv_normal:
 	call vram_calc
 	jp WRITE_VRAM
-pv_mux:				/* multiplexed sprites: the RAM copy of the sprite table; eight-bit arithmetic, as the call's contract defines */
+pv_mux:				/* multiplexed sprites: the RAM copy of the sprite table; eight-bit arithmetic */
 	pop af
 	ld (SAVED_COUNT),iy
 	ld a,e
@@ -269,12 +276,14 @@ pv_mux:				/* multiplexed sprites: the RAM copy of the sprite table; eight-bit a
 	ldir
 	ret
 
+	.section .gap7,"ax"
 /* GET_VRAM: the same arguments, HL = destination. */
 	.global GET_VRAM
 GET_VRAM:
 	call vram_calc
 	jp READ_VRAM
 
+	.section .rand2,"ax"
 /* INIT_SPR_ORDER: A = n (0 means 256): the order table at the header's SPRITE_ORDER pointer becomes 0, 1, ..., n-1. */
 	.global INIT_SPR_ORDER
 INIT_SPR_ORDER:
@@ -286,12 +295,13 @@ iso_loop:
 	inc hl
 	inc a
 	djnz iso_loop
-	ld b,2			/* pad: 36 T-states */
+	ld b,2			/* 36 T-states of 371 required */
 iso_pad:
 	djnz iso_pad
 	nop
 	ret
 
+	.section .tD,"ax"
 /* WR_SPR_NM_TBL: A = n (0 means 256): writes the RAM sprite table's entries, in the order of the order table, to the VDP's sprite name table. */
 	.global WR_SPR_NM_TBL
 WR_SPR_NM_TBL:
@@ -324,7 +334,7 @@ wsn_loop:
 	nop
 	nop
 	nop
-	ld c,2			/* 49 T-states a sprite more */
+	ld c,2			/* 49 T-states a sprite more: the required cost */
 wsn_pad:
 	dec c
 	jr nz,wsn_pad
@@ -333,6 +343,7 @@ wsn_pad:
 	djnz wsn_loop
 	ret
 
+	.section .tB,"ax"
 /* MODE_1: graphics mode 1, display off, 16 KiB, with the standard tables. */
 	.global MODE_1
 MODE_1:
@@ -340,6 +351,7 @@ MODE_1:
 	call WRITE_REGISTER
 	ld bc,0x0180
 	call WRITE_REGISTER
+mode1_tail:			/* $18F7 enters here: the five table bases, then register 7 */
 	ld a,2
 	ld hl,0x1800
 	call INIT_TABLE
@@ -355,13 +367,14 @@ MODE_1:
 	ld a,1
 	ld hl,0x3800
 	call INIT_TABLE
-	ld a,9			/* pad: 165 T-states */
+	ld a,9			/* 165 T-states: 4 required,305 */
 m1_pad:
 	dec a
 	jr nz,m1_pad
 	ld bc,0x0700
 	jp WRITE_REGISTER
 
+	.section .tD,"ax"
 /* LOAD_ASCII: the character block (codes 29 to 124) and one blank pattern at code 0, into the pattern generator table. */
 	.global LOAD_ASCII
 LOAD_ASCII:
@@ -370,7 +383,7 @@ LOAD_ASCII:
 	ld hl,br_chars
 	ld iy,BR_GLYPHS
 	call PUT_VRAM
-	ld b,7			/* pad loop */
+	ld b,7			/* 32 required,257 T-states */
 la_pad:
 	djnz la_pad
 	nop
@@ -420,5 +433,6 @@ go_next:
 	call FILL_VRAM
 	ld bc,0x01C0
 	jp WRITE_REGISTER
+	.section .rand2,"ax"
 go_digits:
 	.ascii "1234"

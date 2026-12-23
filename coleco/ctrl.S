@@ -2,6 +2,7 @@
  * Controllers and the random number. */
 	.text
 
+	.section .gap4,"ax"
 /* CONTROLLER_SCAN: segment 0 then segment 1 of both ports into S0_C0, S0_C1, S1_C0, S1_C1, stored complemented; leaves the strobe on segment 0. */
 	.global CONTROLLER_SCAN
 CONTROLLER_SCAN:
@@ -21,11 +22,12 @@ CONTROLLER_SCAN:
 	cpl
 	ld (S1_C1),a
 	out (STROBE_SEG0),a
-	.rept 4			/* pad: 20 T-states */
+	.rept 4			/* 20 T-states of 219 required */
 	nop
 	.endr
 	ret
 
+	.section .tD,"ax"
 /* UPDATE_SPINNER: bit 4 low is a pulse, bit 5 its direction. Destroys A and HL. */
 	.global UPDATE_SPINNER
 UPDATE_SPINNER:
@@ -72,7 +74,7 @@ dec_s0:
 	ld a,c
 	and 0x0F
 	ld l,a
-	ld b,5			/* pad: 73 T-states */
+	ld b,5			/* 73 T-states: 250 required */
 dec_pad:
 	djnz dec_pad
 	ret
@@ -186,6 +188,7 @@ deb_no:
 9:
 	.endm
 
+	.section .tI,"ax"
 /* POLLER: scans, then fills the cartridge's 12-byte map. Destroys all. */
 	.global POLLER
 POLLER:
@@ -193,12 +196,13 @@ POLLER:
 	ld ix,(CONTROLLER_MAP)
 	player 0, 2, DBNCE_BUFF, S0_C0, S1_C0, SPIN_SW0_CT
 	player 1, 7, DBNCE_BUFF+10, S0_C1, S1_C1, SPIN_SW1_CT
-	ld b,3			/* pad: 50 T-states */
+	ld b,3			/* 50 T-states: 407 required with both players disabled */
 pol_pad:
 	djnz pol_pad
 	nop
 	ret
 
+	.section .rand,"ax"
 /* RAND_GEN: RAND_NUM = RAND_NUM << 1 with the new bit 0 = bit 15 xor bit 8; returns HL = the value, A = L. Flags are the last rotate's. */
 	.global RAND_GEN
 RAND_GEN:
