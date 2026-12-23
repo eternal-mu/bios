@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### a5200 1.0.6
+- Programs that read presets, glyphs and reset tail now run
+
 ### coleco 1.0.6
 - Busy-wait delay entries answer at the addresses games call
 

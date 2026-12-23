@@ -4,10 +4,10 @@
 # bump [bios] version in bios.toml, rebuild, then run `python3 tools/release/release.py versions update`.
 
 [a5200]
-version = "1.0.5"
+version = "1.0.6"
 
 [a5200.sha256]
-"5200.bin" = "97ab1b3dbea6ef7b0c9a317bd02095da254d85af816e818d7a52fe53295b7adb"
+"5200.bin" = "8e32d5925d52e06096a469eab5e4a402566df3f7c527723f80dfc8653cd9bb72"
 
 [a7800]
 version = "0.1.7"
