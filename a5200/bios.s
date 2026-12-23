@@ -414,6 +414,9 @@ anim:   ldx #NBARS-1
         bpl @step
 @done:  jmp XITVBL
 
+        .segment "RESETTAIL"
+        rts
+
         .segment "VTAB"
 vtab:   .word SYSIRQ, SYSVBL, XITVBL, OSDLI, SYSKBD, XITVBL
 

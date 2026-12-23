@@ -42,7 +42,7 @@ State: **released** (in the stable zip, 1.0 or later), **in progress** (an image
 | BIOS | System | CPU | Image (root name) | Version | State | Where it stands |
 |---|---|---|---|---|---|---|
 | `neogeo/` | Neo Geo MVS and AES | 68000 | one per system and region | 1.0.12 | released | Every documented BIOS call implemented |
-| `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.5 | released | Done |
+| `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.6 | released | Done |
 | `lynx/` | Atari Lynx | 65C02 | `lynxboot.img` | 1.0.1 | released | Done |
 | `odyssey2/` | Odyssey² / Videopac G7000 | 8048 | `o2rom.bin` | 1.0.1 | released | Done |
 | `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.6 | released | Done |

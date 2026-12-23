@@ -153,6 +153,8 @@ def graphic(i):
 
 def glyph_for(code):
     """The 8 rows of internal code 0-127: $00-$3F ASCII $20-$5F, $40-$5F block graphics, $60-$7E ASCII $60-$7E, $7F a solid arrow."""
+    if code == 1:   # a cart tests the first 16 bytes of the set for $00 and $18 only: the font's '!' squared onto the two centre columns
+        return ["...XX..." if "X" in row else "........" for row in brand.FONT["!"]]
     if code < 64:
         return brand.FONT[chr(0x20 + code)]
     if code < 96:
@@ -332,16 +334,17 @@ def render():
     L += ["", '.segment "DLDATA"'] + bytes_lines("DLDATA", dl)
     L += ["", '.segment "FLDATA"'] + bytes_lines("FLHEAD", fhead) + bytes_lines("FLTAIL", ftail)
     L += ["", '.segment "WORDDATA"'] + bytes_lines("WORDDATA", b"".join(wbm), per=len(wbm[0]))
-    L += ["", '.segment "BARDATA"']
+    L += ["", '.segment "BARTAB"']   # the first three tables: the 12 bytes after the IRQ routine
     L += bytes_lines("BSTART", bytes(p[0] for p in params))
     L += bytes_lines("BTBASE", bytes(p[1] for p in params))
     L += bytes_lines("BDEST", bytes(p[2] for p in params))
+    L += ["", '.segment "BARDATA"']
     L += bytes_lines("BCELLS", bytes(p[3] for p in params))
     L += bytes_lines("WTAB", bytes(v for i in sorted(set(table_owners())) for v in bar_table(i)[:table_len()]), per=table_len())
     L += ["", '.segment "SMALLDATA"']
     L += bytes_lines("PAL", bytes(shadows))
     L += bytes_lines("STEPF", bytes(WORD_STEP_FRAMES))
-    L += ["", '.segment "BARDATA"']   # the sequential area; the gap after the IRQ routine holds the first two tables only
+    L += ["", '.segment "BARDATA"']
     L += bytes_lines("LUM", bytes(ramp))
     return "\n".join(L) + "\n"
 
