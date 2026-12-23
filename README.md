@@ -10,14 +10,9 @@
 
 [![CI](https://github.com/eternal-mu/bios/actions/workflows/ci.yml/badge.svg)](https://github.com/eternal-mu/bios/actions/workflows/ci.yml)
 
-MPL-2.0-licensed open replacements for console BIOSes. The images work with any emulator. No real BIOS, dump or dump hash is in this repo (the Neo Geo drop-in containers add a zoom table generated from a rule, `neogeo/zoom/`, and identical to the hardware's table). No vendor code is in the images. They carry a few constants and strings the cartridges and disks check for, for compatibility:
+Open replacement BIOSes for retro consoles, licensed under MPL-2.0. They work with any emulator.
 
-- Neo Geo: the cartridge header's `NEO-GEO` magic and its checksum constant, and the `BACKUP RAM OK !` backup-RAM marker.
-- Famicom Disk System: the `*NINTENDO-HVC*` disk-info string.
-- Atari Lynx: the 51-byte public cartridge-signature modulus.
-- ColecoVision: the cartridge header bytes `AA 55` and `55 AA`.
-- Atari 7800: none in the image (it reads the cartridge footer bytes); the test carts' a78 headers carry the container magic `ATARI7800` and the end magic `ACTUAL CART DATA STARTS HERE`.
-See `CONTRIBUTING.md` to contribute.
+To contribute, see `CONTRIBUTING.md`.
 
 ## Layout
 
