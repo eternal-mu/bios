@@ -139,6 +139,8 @@ jobs:
         run: |
           mame="mame=$(python3 -I -c 'import tomllib;print(tomllib.load(open("tools/emuboot/pins.toml","rb"))["mame"]["version"])')"
           sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh) $(build/toolchains.sh z80 --package) $mame
+      - name: Install the 8048 and CP1610 assembler (no distro package; pinned build from source)
+        run: build/install-asl.sh
       - name: Build the pinned emulator cores
         run: python3 -I tools/emuboot/emuboot.py fetch neogeo
       - name: Boot the release's containers as they ship
