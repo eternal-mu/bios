@@ -424,7 +424,7 @@ def readme_text(root, built, version, cfgs, plans=None, ch=STABLE):
             notes.append(f"- **{title}** {ver}: {note} Images: " + ", ".join(f"`{INNER}/{bios}/{v}`" for v in variants) + ".")
     unstable = ch == UNSTABLE
     out = [f"# reliaBIOS {version}" + (" (unstable)" if unstable else ""), "",
-           "MPL-2.0-licensed open replacements for console BIOSes. No vendor code, logo, font or jingle is in them; the constants and strings the cartridges and disks check for are in them for compatibility (see the repository README).", ""]
+           "Open replacement BIOSes for retro consoles, licensed under MPL-2.0. They work with any emulator.", ""]
     if unstable:
         wip = [b for b in sorted(built) if channel(cfgs[b]) == UNSTABLE]
         out += ["## Unstable: read this first", "",
