@@ -40,7 +40,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn("branding/options/src/brand_core.py", inputs["neogeo"])
         self.assertIn("branding/options/src/brand_core.py", inputs["a5200"])   # a5200 generates its character set and animation from the brand source too
         self.assertIn("branding/options/src/brand_core.py", inputs["coleco"])      # its boot screen is generated from the same sources
-        self.assertEqual(ci.plan(["branding/options/src/brand_core.py"], ci.bios_dirs(root), inputs=inputs)["bios"], ["a5200", "a7800", "coleco", "fds", "neogeo"])   # a7800 and fds generate their boot animation from the brand source too
+        self.assertEqual(ci.plan(["branding/options/src/brand_core.py"], ci.bios_dirs(root), inputs=inputs)["bios"], ["a5200", "a7800", "coleco", "fds", "neogeo", "saturn"])   # a7800, fds and saturn generate their boot animation from the brand source too
 
     def test_tools_alone_runs_only_tests(self):
         self.assertEqual(ci.plan(["tools/romfix/romfix.py"], ALL), {"bios": [], "emu": [], "tests": True})
@@ -57,6 +57,10 @@ class PlanTest(unittest.TestCase):
     def test_emu_runs_for_the_bios_a_testcart_change_belongs_to(self):
         self.assertEqual(ci.plan(["testcarts/neogeo/card.S"], ALL), {"bios": [], "emu": ["neogeo"], "tests": True})
         self.assertEqual(ci.plan(["testcarts/neogeo/golden/frames.json"], ALL)["emu"], ["neogeo"])
+
+    def test_a_saturn_runner_change_boots_saturn(self):
+        self.assertEqual(ci.plan(["tools/saturnrun/suites.py"], ALL + ["saturn"]), {"bios": [], "emu": ["saturn"], "tests": True})
+        self.assertEqual(ci.plan(["tools/saturnrun/suites.py"], ALL)["emu"], [])
 
     def test_emu_runs_everywhere_when_the_runner_or_release_tool_changes(self):
         for f in ("tools/emuboot/runner.py", "tools/emuboot/pins.toml", "tools/release/release.py"):

@@ -28,7 +28,7 @@ To contribute, see `CONTRIBUTING.md`.
 | `intv/` | Intellivision (Executive ROM and GROM) | CP1610 | `exec.bin`, `grom.bin` | 0.1.13 | planned |
 | PC Engine CD | System Card 3 | HuC6280 | | | planned |
 | Sega CD | Mega-CD / Sega CD | 68000 | | | planned |
-| Saturn | Sega Saturn | SH-2 | | | planned |
+| `saturn/` | Sega Saturn | SH-2 x2 | `mpr-17933.bin`, `sega_101.bin`, `saturn_bios.bin` | 1.0.0 | released |
 | PlayStation | PS1 | MIPS R3000A | | | planned |
 
 **Released** is ready for everyday use. **In progress** works in part and may not start every game. **Planned** isn't usable yet.

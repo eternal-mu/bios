@@ -32,7 +32,7 @@ class Item:
     image: str
     case: str
     run: Callable[[str], Trace]
-    probe: Probe
+    probe: Optional[Probe]                 # None: the run judges itself (trace.judge)
     frames: int
     handoff_by: int
     keys: Tuple[int, ...] = ()
@@ -96,7 +96,7 @@ def execute(items: List[Item], golden: dict, record: bool = False, artifacts: Op
 
 
 def first_failure(v: Outcome) -> str:
-    bad = [c for c in v.checks if not c.ok]
+    bad = [c for c in v.checks if not c.ok and not c.na]
     return "%s: %s" % (bad[0].id, bad[0].detail) if bad else ""
 
 
@@ -120,6 +120,9 @@ def summary_markdown(title: str, results: List[Result], notes: List[str]) -> str
         total = sum(r.seconds for r in results)
         bad = sum(1 for r in results if not r.outcome.ok)
         out += ["", "%d runs, %d failed, %.0f s of emulation." % (len(results), bad, total)]
+        skipped = ["- Not judged: %s %s %s: %s (%s)" % (r.item.emu, r.item.image.replace(".bin", ""), r.item.case, c.id, c.na)
+                   for r in results for c in r.outcome.checks if c.na]
+        out += ([""] + skipped) if skipped else []
     return "\n".join(out) + "\n"
 
 
@@ -204,7 +207,7 @@ def dropin_items(root: str, dist: str, tmp: str, emus=("geolith", "mame")) -> Tu
 # ---- generic systems ----
 
 # Which pinned emulators each BIOS's boot check needs (names in pins.toml).
-EMUS_FOR = {"neogeo": ["geolith", "mame"], "coleco": ["gearcoleco"], "lynx": ["beetle_lynx", "handy"], "odyssey2": ["o2em"], "a5200": ["a5200"], "fds": ["fceumm"], "intv": ["freeintv"], "a7800": ["prosystem"]}
+EMUS_FOR = {"neogeo": ["geolith", "mame"], "coleco": ["gearcoleco"], "lynx": ["beetle_lynx", "handy"], "odyssey2": ["o2em"], "a5200": ["a5200"], "fds": ["fceumm"], "intv": ["freeintv"], "a7800": ["prosystem"], "saturn": ["beetle_saturn", "yabasanshiro"]}
 
 
 def pin_key(bios: str) -> str:

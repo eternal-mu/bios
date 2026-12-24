@@ -54,3 +54,11 @@ version = "1.0.1"
 
 [odyssey2.sha256]
 "o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"
+
+[saturn]
+version = "1.0.0"
+
+[saturn.sha256]
+"saturn-jp.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"
+"saturn-yaba.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"
+"saturn.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"

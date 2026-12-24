@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for saturn (read by tools/manifest). check.sh rebuilds the images and compares them with prebuilt/.
+[bios]
+name = "saturn"
+title = "Sega Saturn BIOS (512 KiB, two SH-2)"
+arch = "sh"
+licence = "MPL-2.0 AND OFL-1.1"
+version = "1.0.0"
+released = true   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hash
+# Files outside saturn/ listed here are inputs of this BIOS: the boot picture is generated from the shared brand source at build time.
+sources = ["saturn/bios.S", "saturn/bios.c", "saturn/hw.h", "saturn/syscalls.h", "saturn/cd.h", "saturn/disc.h", "saturn/bup.h", "saturn/screen.h", "saturn/player.h", "saturn/restart.h", "saturn/video.h", "saturn/gen_boot.py", "saturn/bios.ld", "saturn/build.sh", "build/sh.mk", "build/sh-env.sh", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+pins = "saturn/pins.toml"
+root_name = "mpr-17933.bin"   # the file name Beetle Saturn and Mednafen read for North America and Europe
+
+# The console's area comes from the SMPC, so one image serves every region. The two other files are the same bytes under the name read for Japan and
+# the name Yaba Sanshiro reads.
+[[image]]
+file = "saturn.bin"
+system = "saturn"
+default = true
+
+[[image]]
+file = "saturn-jp.bin"
+system = "saturn"
+root_name = "sega_101.bin"
+
+[[image]]
+file = "saturn-yaba.bin"
+system = "saturn"
+root_name = "saturn_bios.bin"

@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned fixed addresses of the Saturn BIOS.
+# [[symbol]] entries are checked against the ELF symbols by tools/romfix pin-check (check.sh): the symbol must sit exactly at the address.
+# Not pinned (an address lives here only if a program must reach it): every BIOS routine, since the slots below are filled at run time and point wherever the code is.
+# [[ram_slot]] entries are not ROM bytes: they are the work-RAM words a program calls through (function pointers) or reads (data). pin-check ignores them;
+# saturn/test_layout.py checks them against the test disc's layout (testcarts/saturn/layout.py), so the two never drift. These are the nine the test
+# disc drives; the semaphore, power-on-clear and backup slots are checked by saturn/test_boot.py.
+
+[image]
+base = 0x00000000   # the 512 KiB image is mapped at address 0 of the master SH-2
+
+[[symbol]]
+name = "power_on_vectors"
+address = 0x00000000   # words 0 and 1: power-on reset PC and SP; words 2 and 3: manual reset PC and SP
+
+# Three longwords a disc's licence object calls through when a program runs it again: each holds the address of a routine that only returns.
+[[symbol]]
+name = "rom_call_5e4"
+address = 0x000005E4
+
+[[symbol]]
+name = "rom_call_5e8"
+address = 0x000005E8
+
+[[symbol]]
+name = "rom_call_5ec"
+address = 0x000005EC
+
+[[ram_slot]]
+name = "cd_player"        # SYS_EXECDMP: starts the no-disc screen, never returns
+address = 0x0600026C
+kind = "function"
+
+[[ram_slot]]
+name = "pri_table_set"    # SYS_CHGUIPR: copies 32 longwords into the SCU priority table
+address = 0x06000280
+kind = "function"
+
+[[ram_slot]]
+name = "scu_ihr_set"      # SYS_SETUINT
+address = 0x06000300
+kind = "function"
+
+[[ram_slot]]
+name = "scu_ihr_get"      # SYS_GETUINT
+address = 0x06000304
+kind = "function"
+
+[[ram_slot]]
+name = "cpu_ihr_set"      # SYS_SETSINT
+address = 0x06000310
+kind = "function"
+
+[[ram_slot]]
+name = "cpu_ihr_get"      # SYS_GETSINT
+address = 0x06000314
+kind = "function"
+
+[[ram_slot]]
+name = "clock_set"        # SYS_CHGSYSCK
+address = 0x06000320
+kind = "function"
+
+[[ram_slot]]
+name = "clock_mode"       # the stored clock mode (data)
+address = 0x06000324
+kind = "data"
+
+[[ram_slot]]
+name = "mask_set"         # SYS_SETSCUIM
+address = 0x06000340
+kind = "function"
+
+[[ram_slot]]
+name = "mask_chg"         # SYS_CHGSCUIM
+address = 0x06000344
+kind = "function"
+
+[[ram_slot]]
+name = "mask_stored"      # the stored SCU mask (data)
+address = 0x06000348
+kind = "data"
+
+[[ram_slot]]
+name = "pri_table"        # the SCU priority table the BIOS keeps (data, 32 longwords)
+address = 0x06000A80
+kind = "data"

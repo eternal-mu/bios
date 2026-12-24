@@ -48,6 +48,10 @@ While a companion is unreleased `release.py` writes no container; the job prints
 
 `coleco` and `lynx` use the generic path (`generic.py`): a libretro core (Gearcoleco; Beetle Lynx and Handy), the default image as the one file in the system folder (`root_name`), the cart `coleco/prebuilt` or `lynx/prebuilt/*.lnx`, and a declarative `testcarts/<system>/probe.toml` for the result block. They are skipped while the BIOS's `bios.toml` says `status = "planned"` (the rule of `tools/release/ci_plan.py`), and when there is no cart or probe file, and turn on when the first image lands.
 
+## Saturn
+
+`matrix saturn` (`saturn.py`) runs the built image through `tools/saturnrun`'s `self-test` and `play` suites on Beetle Saturn and on Yaba Sanshiro, one run each with the test discs in `testcarts/saturn/prebuilt/`. Yaba Sanshiro draws with OpenGL only: building it needs the GL headers, running it EGL (`libgl-dev`, `libegl1`, `libgl1-mesa-dri` on Ubuntu; software rendering is enough). The suites judge themselves, so there is no result-block probe and no golden frame. A check a core cannot judge is listed in the summary as not judged, with the reason, and never counts as a pass.
+
 ## Code
 
 | File | What |

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """A small headless libretro host (ctypes): load a core, give it a system folder and options, load one piece of content, run frames, read the
-system RAM and the last video frame. Audio is dropped unless a `audio_sink` is set (gallery.py records it to a file, never plays it). No input, no window. Used for Geolith and, once their BIOS images exist, Beetle Lynx / Handy and
+system RAM and the last video frame. Audio is dropped unless a `audio_sink` is set (gallery.py records it to a file, never plays it). No window; no input unless `input_state` is set. Used for Geolith and, once their BIOS images exist, Beetle Lynx / Handy and
 Gearcoleco. The core is the only emulator code involved; nothing is printed from it (cores log through callbacks we do not install).
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 ENV_GET_SYSTEM_DIRECTORY = 9
 ENV_SET_PIXEL_FORMAT = 10
+ENV_SET_DISK_CONTROL_INTERFACE = 13
 ENV_GET_VARIABLE = 15
 ENV_SET_VARIABLES = 16
 ENV_GET_VARIABLE_UPDATE = 17
@@ -82,12 +83,15 @@ class Core:
         self.audio_sink: Optional[Callable[[bytes], None]] = None               # called with signed 16-bit little-endian stereo samples
         self._keep = []
         self._loaded = False
+        self.input_state: Optional[Callable[[int, int, int, int], int]] = None          # (port, device, index, id) -> value; None: nothing held
+        self.eject_disc: Optional[Callable[[bool], bool]] = None                        # the core's tray control, once it has offered one
+        self.set_disc: Optional[Callable[[int], bool]] = None                           # which of the images goes in, with the tray open
         self.lib.retro_get_memory_data.restype = C.c_void_p
         self.lib.retro_get_memory_data.argtypes = [C.c_uint]
         self.lib.retro_get_memory_size.restype = C.c_size_t
         self.lib.retro_get_memory_size.argtypes = [C.c_uint]
         self._cbs = (_ENV(self._env), _VIDEO(self._video), _AUDIO1(self._audio1), _AUDIOB(self._audiob), _POLL(lambda: None),
-                     _INPUT(lambda a, b, c, d: 0))
+                     _INPUT(lambda a, b, c, d: self.input_state(a, b, c, d) if self.input_state else 0))
         self.lib.retro_set_environment(self._cbs[0])
         self.lib.retro_set_video_refresh(self._cbs[1])
         self.lib.retro_set_audio_sample(self._cbs[2])
@@ -115,6 +119,13 @@ class Core:
                 return True
             return False
         if c == ENV_SET_VARIABLES:
+            return True
+        if c == ENV_SET_DISK_CONTROL_INTERFACE and data:
+            members = C.cast(data, C.POINTER(C.c_void_p * 4))[0]     # set_eject_state, get_eject_state, get_image_index, set_image_index
+            if members[0]:
+                self.eject_disc = C.CFUNCTYPE(C.c_bool, C.c_bool)(members[0])
+            if members[3]:
+                self.set_disc = C.CFUNCTYPE(C.c_bool, C.c_uint)(members[3])
             return True
         if c == ENV_GET_VARIABLE_UPDATE:
             C.cast(data, C.POINTER(C.c_bool))[0] = False
@@ -165,6 +176,14 @@ class Core:
             return b""
         size = total - offset if size is None else min(size, total - offset)
         return C.string_at(ptr + offset, size)
+
+    def poke(self, kind: int, offset: int, data: bytes) -> None:
+        """Writes into a core's memory area; refused when it does not fit."""
+        ptr = self.lib.retro_get_memory_data(kind)
+        total = self.lib.retro_get_memory_size(kind)
+        if not ptr or offset < 0 or offset + len(data) > total:
+            raise EmuError("write outside the core's memory area")
+        C.memmove(ptr + offset, bytes(data), len(data))
 
     def close(self) -> None:
         if self._loaded:
