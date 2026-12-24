@@ -46,7 +46,7 @@ class PlayChecks(unittest.TestCase):
 
 def record(**change):
     words = dict.fromkeys(L.BACK_WORDS, 0)
-    words.update({"busy_dma": 0x5A5A5A5A, "busy_slave": 9, "busy_clock": 1, "irqs": 30, "slave_ran": 1, "disc_ok": 1})
+    words.update({"busy_dma": 0x5A5A5A5A, "busy_slave": 9, "busy_clock": 1, "irqs": 30, "slave_ran": 1, "disc_ok": 1, "reset_armed": 1})
     r = suites.BackRecord(words=words, state=dict.fromkeys((x.name for x in L.BACK_STATE), 0), entry=(0,) * len(L.ENTRY_NAMES),
                           picture=(320, 224, 1), silent=True)
     for name, value in change.items():
@@ -59,8 +59,8 @@ def record(**change):
     return r
 
 
-def back(first=None, second=None, held=""):
-    return suites.BackRun(first=first or record(), second=second or record(), held=held)
+def back(first=None, second=None, held="", reset=None):
+    return suites.BackRun(first=first or record(), second=second or record(), held=held, reset=reset or record())
 
 
 def back_failed(r):
@@ -68,13 +68,26 @@ def back_failed(r):
 
 
 class BackChecks(unittest.TestCase):
-    def test_a_whole_run_passes_six_checks(self):
-        self.assertEqual(len(suites.back_checks(back())), 6)
+    def test_a_whole_run_passes_seven_checks(self):
+        self.assertEqual(len(suites.back_checks(back())), 7)
         self.assertEqual(back_failed(back()), [])
 
     def test_a_disc_that_was_not_started_again_fails_every_check(self):
-        self.assertEqual(len(back_failed(suites.BackRun(first=record()))), 6)
-        self.assertEqual(len(back_failed(suites.BackRun(crashed="boom"))), 6)
+        self.assertEqual(len(back_failed(suites.BackRun(first=record()))), 7)
+        self.assertEqual(len(back_failed(suites.BackRun(crashed="boom"))), 7)
+
+    def test_the_reset_button_check_names_what_the_program_left(self):
+        for name, value, word in (("dotsel", 1, "dot select"), ("vdp2_tvmd", 0x8001, "TVMD"), ("sh_dmaor", 1, "DMAOR"),
+                                  ("reset_d0en", 0x100, "SCU DMA enables"), ("reset_dma", 2, "SCU DMA still runs")):
+            with self.subTest(name):
+                c = [c for c in suites.back_checks(back(reset=record(**{name: value}))) if not c.ok]
+                self.assertEqual(len(c), 1)
+                self.assertIn("reset button", c[0].name)
+                self.assertIn(word, c[0].detail)
+
+    def test_the_reset_button_check_needs_a_program_that_armed_something_and_came_back(self):
+        self.assertIn("reset button", back_failed(back(reset=record(reset_armed=0)))[0])
+        self.assertIn("reset button", back_failed(suites.BackRun(first=record(), second=record()))[0])
 
     def test_a_button_that_acted_while_held_fails_the_start_check(self):
         self.assertEqual(back_failed(back(held="the screen changed while the buttons were held")),

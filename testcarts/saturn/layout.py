@@ -52,11 +52,13 @@ DATA_LSN = 85                 # where it lands: the file after the first-read pr
 # --- the return disc (back.c): a program that calls the BIOS's own screen, is started again from it, and records the hand-off both times ----
 BACK = 0x060B0000
 BACK_MARK = 0x4241434B         # "BACK", left in the power-on clear memory by the first run
+BACK_RESET_MARK = 0x52534554   # "RSET", in its second word: the reset button has been asked for
 BACK_STATE_AT = 0x100          # one word per BACK_STATE item, read at the program's entry before it touches anything
 BACK_WORDS = ("magic", "stage", "irqs", "slave_ran", "disc_ok",                     # what the second run saw working
               "busy_dma", "busy_slave", "busy_clock",                                # that the first run really left the machine busy
+              "reset_armed", "reset_d0en", "reset_dma",                              # the run after the reset button: what was set, what is left
               "vectors", "slots", "priority", "semaphores", "scu_funcs", "dirt_low", "dirt_high", "dotsel", "header")
-BACK_RECORDED, BACK_CALLING, BACK_RETURNED, BACK_AGAIN, BACK_DONE = 1, 2, 3, 4, 5
+BACK_RECORDED, BACK_CALLING, BACK_RETURNED, BACK_AGAIN, BACK_DONE, BACK_RESET, BACK_RESET_DONE = 1, 2, 3, 4, 5, 6, 7
 
 
 class State(NamedTuple):
@@ -153,8 +155,9 @@ def header(path: str) -> None:
         d("P_" + name.upper(), 4 * i)
     for n, v in (("PLAY_COUNT", len(PLAY_WORDS)), ("DATA_SECTORS", DATA_SECTORS), ("DATA_LSN", DATA_LSN)):
         d(n, v)
-    for n, v in (("BACK", BACK), ("BACK_MARK", BACK_MARK), ("BACK_STATE_AT", BACK_STATE_AT), ("BACK_RECORDED", BACK_RECORDED),
-                 ("BACK_CALLING", BACK_CALLING), ("BACK_RETURNED", BACK_RETURNED), ("BACK_AGAIN", BACK_AGAIN), ("BACK_DONE", BACK_DONE)):
+    for n, v in (("BACK", BACK), ("BACK_MARK", BACK_MARK), ("BACK_RESET_MARK", BACK_RESET_MARK), ("BACK_STATE_AT", BACK_STATE_AT), ("BACK_RECORDED", BACK_RECORDED),
+                 ("BACK_CALLING", BACK_CALLING), ("BACK_RETURNED", BACK_RETURNED), ("BACK_AGAIN", BACK_AGAIN), ("BACK_DONE", BACK_DONE),
+                 ("BACK_RESET", BACK_RESET), ("BACK_RESET_DONE", BACK_RESET_DONE)):
         d(n, v)
     for i, name in enumerate(BACK_WORDS):
         d("B_" + name.upper(), 4 * i)

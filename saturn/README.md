@@ -32,8 +32,7 @@ A button held when a screen opens does nothing until it is let go. A program tha
 - Cartridges are not started, and backup memory cartridges are not used: saves go to internal memory.
 - A disc for another region is not started. A disc of music followed by data is played, not started.
 - The audio CD player has no repeat, no search by holding a button, and does not use X, Y, Z, L or R.
-- After the reset button, the screen width and DMA settings a program left are not all restored before the disc starts again.
-- In Yaba Sanshiro, starting a disc from the BIOS screen a second time after a soft reset can take about ten seconds longer.
+- Before 1.0.2, a second start from the BIOS screen after a soft reset could take about ten seconds longer in Yaba Sanshiro. The change made for it is not yet measured there with a retail disc.
 
 ## Build and test
 
@@ -43,7 +42,7 @@ saturn/build.sh              # build the image
 ./check.sh --emu saturn      # boots the test discs on both cores
 ```
 
-You need the SH cross binutils and gcc: `build/toolchains.sh sh` says how to install them. `./check.sh --tests-only` runs the unit tests, which also need `python3` and, for the second core, OpenGL through libEGL.
+You need the SH cross binutils and GCC 13 (on Debian or Ubuntu `binutils-sh4-linux-gnu` and `gcc-13-sh4-linux-gnu`): `build/toolchains.sh sh` finds them or says how to install them. The image is GCC 13's bytes, and GCC 15 emits an instruction the SH-2 lacks for this source, so the build stops on any other major. `./check.sh --tests-only` runs the unit tests, which also need `python3` and, for the second core, OpenGL through libEGL.
 
 ## Layout
 
@@ -52,6 +51,6 @@ You need the SH cross binutils and gcc: `build/toolchains.sh sh` says how to ins
 | `bios.S`, `bios.c` and the `.h` files | the image: reset, vectors and the interrupt routine in assembly, the rest in C (compiled with `-m4-nofpu` and assembled for the SH-2, so an instruction the console lacks fails the build; no `.data` or `.bss`) |
 | `bios.ld`, `pins.toml`, `bios.toml`, `build.sh` | one SH-2 link, one image, the fixed addresses, the manifest inputs |
 | `gen_boot.py` | the boot picture's data, generated from `branding/` at build time |
-| `test_*.py`, `tests/`, `emutest.py`, `screentext.py` | tests of the built image on both cores and of the backup library |
+| `test_*.py`, `tests/`, `emutest.py`, `screentext.py` | tests of the built image on both cores, and of the backup library and the sector read on the host |
 
 The test discs are in `testcarts/saturn/`, their runner in `tools/saturnrun/`.

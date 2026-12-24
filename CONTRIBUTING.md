@@ -8,6 +8,7 @@ from the originals gets in, so please read "What we can't accept" before you sen
 
 You need bash, make, python 3.11+ and the GNU cross binutils for the arch you touch.
 `build/toolchains.sh <m68k|mipsel|arm|sh>` finds them or prints the install line (for m68k on Debian or Ubuntu, `binutils-m68k-linux-gnu`).
+The Saturn needs GCC 13, no other major (`gcc-13-sh4-linux-gnu`).
 cc65 is needed only for a 6502 BIOS.
 
 ## Run the checks

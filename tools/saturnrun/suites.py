@@ -364,6 +364,7 @@ class BackRun:
     first: Optional[BackRecord] = None
     second: Optional[BackRecord] = None
     held: str = ""            # what went wrong while the buttons were held, or when they were let go
+    reset: Optional[BackRecord] = None   # the run after the reset button
 
 
 def boot_back(bios: bytes, core: Optional[str] = None) -> BackRun:
@@ -426,6 +427,8 @@ def boot_back(bios: bytes, core: Optional[str] = None) -> BackRun:
         if reach(L.BACK_DONE):
             second.words = {n: word(n) for n in L.BACK_WORDS}
             r.second = second
+        if r.second and reach(L.BACK_RESET_DONE):
+            r.reset = record()
         return r
     try:
         return host.session(bios, cue, drive, so)      # type: ignore[return-value]
@@ -468,7 +471,22 @@ def back_checks(r: BackRun) -> List[Check]:
                              ("a disc read", after.get("disc_ok") == 1)) if not ok]
     out.append(Check("play: return: interrupts, the second CPU and the disc work after the second start", ran and not wrong,
                      (", ".join(wrong) + " failed") if ran and wrong else ("" if ran else missing)))
+    out.append(reset_check(r))
     return out
+
+
+def reset_check(r: BackRun) -> Check:
+    """The reset button only raises an NMI: the BIOS has to undo what the program left running before it starts the disc again."""
+    name = "play: return: after the reset button the dot clock is 320, the SCU's DMA is stopped and DMAOR is 0"
+    if r.crashed or r.first is None or r.reset is None:
+        return Check(name, False, "the emulator stopped: " + r.crashed if r.crashed else "the disc was not started again after the reset button")
+    after = r.reset
+    if not after.words["reset_armed"]:
+        return Check(name, False, "the program did not leave 352 dots and DMAOR set")
+    wrong = [what for what, bad in (("dot select", after.words["dotsel"]),
+                                    ("TVMD", after.state["vdp2_tvmd"] != r.first.state["vdp2_tvmd"]), ("DMAOR", after.state["sh_dmaor"]),
+                                    ("SCU DMA enables", after.words["reset_d0en"]), ("an SCU DMA still runs", after.words["reset_dma"])) if bad]
+    return Check(name, not wrong, "left: " + ", ".join(wrong) if wrong else "")
 
 
 def play_suite(bios: bytes, core: Optional[str] = None) -> List[Check]:

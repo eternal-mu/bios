@@ -33,7 +33,44 @@ def _toolchain():
 class ToolchainTest(unittest.TestCase):
     def test_the_packages_ci_installs_include_the_compiler(self):   # the image is C plus assembly: binutils alone cannot build it
         out = subprocess.run([os.path.join(ROOT, "build", "ci-deps.sh"), "saturn"], capture_output=True, text=True, check=True)
-        self.assertEqual(out.stdout.split(), ["binutils-sh4-linux-gnu", "gcc-sh4-linux-gnu"])
+        self.assertEqual(out.stdout.split(), ["binutils-sh4-linux-gnu", "gcc-13-sh4-linux-gnu"])
+
+
+class CompilerPinTest(unittest.TestCase):
+    """The image is GCC 13's: another major builds other bytes, so the build takes no other (tools faked with scripts that name a version)."""
+
+    def run_with(self, compilers, *command):
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = dict.fromkeys(("as", "ld", "objcopy", "nm"), "2.42")
+            for name, version in {**tools, **compilers}.items():
+                path = os.path.join(tmp, "sh4-linux-gnu-" + name)
+                with open(path, "w") as f:
+                    f.write("#!/bin/sh\necho %s\n" % version)
+                os.chmod(path, 0o755)
+            prefix = os.path.join(tmp, "sh4-linux-gnu-")
+            env = dict(os.environ, BINUTILS_PREFIX=prefix, HOME=tmp)
+            return prefix, subprocess.run(list(command), env=env, capture_output=True, text=True)
+
+    def compiler(self, compilers):
+        return self.run_with(compilers, os.path.join(ROOT, "build", "toolchains.sh"), "sh", "--cc")
+
+    def test_the_versioned_compiler_is_called(self):
+        prefix, r = self.compiler({"gcc": "15.2.0", "gcc-13": "13.4.0"})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, prefix + "gcc-13"), r.stderr)
+
+    def test_an_unversioned_compiler_is_taken_when_it_is_a_13(self):
+        prefix, r = self.compiler({"gcc": "13.3.0"})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, prefix + "gcc"), r.stderr)
+
+    def test_another_major_stops_both_builds_with_one_line(self):
+        for script in (os.path.join(HERE, "build.sh"), os.path.join(ROOT, "testcarts", "saturn", "build.sh")):
+            with tempfile.TemporaryDirectory() as out:
+                _, r = self.run_with({"gcc": "15.2.0"}, script, out)
+                self.assertNotEqual(r.returncode, 0, script)
+                self.assertEqual(os.listdir(out), [], script)
+            self.assertEqual(len(r.stderr.splitlines()), 1, r.stderr)
+            for words in ("GCC 13", "15.2.0", "gcc-13-sh4-linux-gnu"):
+                self.assertIn(words, r.stderr)
 
 
 class PinTableTest(unittest.TestCase):

@@ -187,5 +187,13 @@ class IsolatedTests(unittest.TestCase):
         self.assertEqual(box, [])
 
 
+class CoreLogTest(unittest.TestCase):
+    def test_the_second_core_gets_a_logger_to_call(self):   # with none, its first message is a call through a null pointer
+        m = yaba.YabaMachine.__new__(yaba.YabaMachine)
+        out = C.c_void_p()
+        self.assertTrue(m._env(yaba.ENV_GET_LOG_INTERFACE, C.addressof(out)))
+        self.assertTrue(out.value)
+        C.CFUNCTYPE(None, C.c_int, C.c_char_p, C.c_int)(out.value)(3, b"%d", 1)
+
 if __name__ == "__main__":
     unittest.main()

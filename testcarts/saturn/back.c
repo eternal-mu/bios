@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The first-read program of the return disc. It does what a program does when its player holds the soft-reset buttons: it calls the BIOS's
- * own screen (SYS_EXECDMP), from which the player starts the disc again. Two runs, told apart by the power-on clear memory:
+ * own screen (SYS_EXECDMP), from which the player starts the disc again. Three runs, told apart by the power-on clear memory:
  *   1. records the hand-off state, then leaves the machine as busy as it can (second CPU, DMA, sound, 352 dots, its own vector table,
  *      interrupts, work RAM) and calls the screen;
- *   2. records the same state, then checks that interrupts, the second CPU and the disc still work.
+ *   2. records the same state, checks that interrupts, the second CPU and the disc still work, then sets 352 dots, arms DMA and asks for the
+ *      reset button's NMI;
+ *   3. records the same state and whether any of that DMA still runs.
  * The runner holds the buttons, presses Start and compares the two records (layout.py: BACK, BACK_WORDS, BACK_STATE). After each record it
  * waits, so that the runner can take the picture and the sound of the machine as the BIOS left it. Every wait is bounded. No variable shifts
  * or divisions (SH-2). */
@@ -195,6 +197,47 @@ static void start_cpu(void)
     R8(0xFFFFFE92) = 0x19;              /* cache purged, two-way */
 }
 
+#define RESET_DMA 0x260C9000U          /* each SCU level's destination, 0x400 apart */
+#define NOT_WRITTEN 0x12345678U
+
+/* The three SCU levels armed on the timer 0 start factor (the timers are off, so nothing starts), the SH-2's DMA allowed, 352 dots. */
+static void arm_for_reset(void)
+{
+    u32 level;
+    ((void (*)(u32))R32(SLOT_CLOCK_SET))(1);         /* first: the clock change resets the SCU */
+    VDP2(0x00) = 0x8001;                             /* the clock change left the display off: waits for frames need it */
+    for (level = 0; level < 3; level++) {
+        u32 at = level << 5;
+        SCU(at + 0x00) = DMA_FROM & 0x07FFFFFF;
+        SCU(at + 0x04) = (RESET_DMA + (level << 10)) & 0x07FFFFFF;
+        SCU(at + 0x08) = 256;
+        SCU(at + 0x0C) = 0x00000102;
+        SCU(at + 0x14) = 0x00000003;                 /* start factor: timer 0 */
+        SCU(at + 0x10) = 0x00000100;                 /* enabled */
+    }
+    R32(0xFFFFFFB0) = 1;
+}
+
+/* After the reset button: make the start factor happen, and see whether any level still answers it. */
+static void reset_run(void)
+{
+    u32 level, ran = 0;
+    OUT(B_RESET_D0EN) = SCU(0x10) | SCU(0x30) | SCU(0x50);
+    for (level = 0; level < 3; level++)
+        R32(RESET_DMA + (level << 10)) = NOT_WRITTEN;
+    SCU(0x90) = 1;                                   /* T0C: the line timer 0 fires on */
+    SCU(0x98) = 1;                                   /* the timers on */
+    wait_frames(3);
+    SCU(0x98) = 0;
+    for (level = 0; level < 3; level++)
+        if (R32(RESET_DMA + (level << 10)) != NOT_WRITTEN)
+            ran = ran + ran + 1;                     /* no variable shifts */
+    OUT(B_RESET_DMA) = ran;
+    for (level = 0; level < 3; level++)
+        SCU((level << 5) + 0x10) = 0;
+    OUT(B_STAGE) = BACK_RESET_DONE;
+}
+
 static void first_run(void)
 {
     static const u32 junk[32] = { 0x00F0FFFF, 0x00100001, 0x00200002, 0x00300003 };
@@ -254,23 +297,31 @@ static void second_run(void)
     cd(0x6000, 0, 0, 0, ESEL, 0);
     OUT(B_DISC_OK) = disc_read(16, 1) && (BUFFER[0] & 0x00FFFFFFU) == 0x00434430U;   /* the volume descriptor: 1, "CD0" */
     OUT(B_STAGE) = BACK_DONE;
+    wait_frames(ENTRY_FRAMES);                       /* the runner reads this run's words */
+    arm_for_reset();
+    OUT(B_RESET_ARMED) = dot_select() == 1 && (R32(0xFFFFFFB0) & 1);
+    R32(PCLR + 4) = BACK_RESET_MARK;
+    smpc(SMPC_NMIREQ);                               /* the reset button's NMI */
 }
 
 void main(void)
 {
-    u32 i, again = R32(PCLR) == BACK_MARK;
+    u32 i, again = R32(PCLR) == BACK_MARK, reset = again && R32(PCLR + 4) == BACK_RESET_MARK;
     if (!again)
         for (i = 0; i < BACK_STATE_AT + BACK_STATE_COUNT * 4; i += 4)
             OUT(i) = 0;
     record();
     OUT(B_MAGIC) = MAGIC;
-    OUT(B_STAGE) = again ? BACK_AGAIN : BACK_RECORDED;
+    OUT(B_STAGE) = reset ? BACK_RESET : again ? BACK_AGAIN : BACK_RECORDED;
     wait_frames(ENTRY_FRAMES);
-    if (again) {
+    if (reset) {
+        reset_run();
+    } else if (again) {
         OUT(B_IRQS) = 0;
         second_run();
     } else {
         R32(PCLR) = BACK_MARK;
+        R32(PCLR + 4) = 0;
         first_run();
     }
     for (;;) {}
