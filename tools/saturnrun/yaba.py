@@ -15,6 +15,7 @@ from typing import Dict
 from . import cores, host
 
 ENV_SET_HW_RENDER = 14
+ENV_GET_LOG_INTERFACE = 27
 EGL_PLATFORM_SURFACELESS = 0x31DD
 EGL_OPENGL_API = 0x30A2
 FRAME_SIZE = 1024          # the offscreen buffer's side: more than any picture at its native resolution
@@ -22,6 +23,8 @@ FRAME_SIZE = 1024          # the offscreen buffer's side: more than any picture 
 _RESET = C.CFUNCTYPE(None)
 _FBO = C.CFUNCTYPE(C.c_size_t)
 _PROC = C.CFUNCTYPE(C.c_void_p, C.c_char_p)
+_LOG = C.CFUNCTYPE(None, C.c_int, C.c_char_p)          # printf-like; what follows the format is not read
+_log = _LOG(lambda level, fmt: None)
 
 
 class _HwRender(C.Structure):
@@ -118,6 +121,9 @@ class YabaMachine(host.Machine):
         self.options = {k: v.encode() for k, v in cores.CORES["yaba"].options.items()}
 
     def _env(self, cmd, data):
+        if cmd & 0xFFFF == ENV_GET_LOG_INTERFACE:      # the pinned build calls its logger whether or not it was given one
+            C.cast(data, C.POINTER(C.c_void_p))[0] = C.cast(_log, C.c_void_p).value
+            return True
         if cmd & 0xFFFF != ENV_SET_HW_RENDER:
             return super()._env(cmd, data)
         hw = C.cast(data, C.POINTER(_HwRender))[0]

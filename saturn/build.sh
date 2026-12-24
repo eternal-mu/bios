@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
-# Builds prebuilt/saturn.bin and its copies saturn-jp.bin and saturn-yaba.bin (512 KiB, address 0 of the master SH-2) from bios.S and bios.c with GNU gcc and binutils for the SH-2, through the shared build/sh.mk (flags) and
+# Builds prebuilt/saturn.bin and its copies saturn-jp.bin and saturn-yaba.bin (512 KiB, address 0 of the master SH-2) from bios.S and bios.c with GNU gcc 13 and binutils for the SH-2, through the shared build/sh.mk (flags) and
 # build/toolchains.sh sh (finds the tools; BINUTILS_PREFIX overrides). KEEP_ELF=<dir> also keeps saturn.elf for tools/romfix pin-check.
 # Usage: build.sh [outdir]   (default: prebuilt/ next to this script). The committed prebuilt image needs no toolchain.
 set -euo pipefail
@@ -12,7 +12,7 @@ out="${1:-$here/prebuilt}"
 mkdir -p "$out"
 tmp="$(mktemp -d)"
 trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
-cc="${pre}gcc-13"; command -v "$cc" >/dev/null 2>&1 || cc="${pre}gcc"
+cc="$("$root/build/toolchains.sh" sh --cc)"
 python3 -I "$here/gen_boot.py" "$tmp/boot_data.h"
 (cd "$here" && "$cc" -m4-nofpu -mb -Os -ffreestanding -fno-builtin -fno-pic -fno-ident -fno-asynchronous-unwind-tables -fno-stack-protector \
     -fno-jump-tables -fno-tree-loop-distribute-patterns -Wall -Werror -I"$tmp" -S bios.c -o "$tmp/bios_c.s")

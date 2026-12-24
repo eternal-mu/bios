@@ -208,16 +208,23 @@ static void sys_cd_player(void)
 }
 
 /* bios.S has set up the bus controller and the on-chip registers and, at power-on, cleared the system area: the picture comes first, then
- * the rest of work RAM. After the reset button only the system area is cleared, here, the power-on clear memory kept. */
+ * the rest of work RAM. The reset button only raises an NMI: there what the program left running is stopped and the dot clock put back to 320
+ * first, and only the system area is cleared, here, the power-on clear memory kept. */
 __attribute__((used)) static void bios_main(u32 warm)
 {
     u32 area;
     struct boot b;
     int state;
     smpc_now(SMPC_RESDISA);
-    if (warm)
+    if (warm) {
+        others_stop();
         clear_system_area();
+    }
     install_system_area();
+    if (warm) {
+        dots_320();
+        smpc_now(SMPC_RESDISA);     /* the clock change enabled the button again */
+    }
     video_init();
     animation_start();
     if (!warm)

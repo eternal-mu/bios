@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
 # Builds the Saturn test discs (saturn-test, saturn-play and saturn-back: .iso and .cue) into <outdir> (default prebuilt/, which is committed): needs the SH cross toolchain (build/toolchains.sh sh; the compiler is
-# <prefix>gcc-13 or <prefix>gcc) and python3. Every source is assembled for the SH-2 (`-isa=sh2`), so an instruction the console lacks fails the build.
+# GCC 13, `toolchains.sh sh --cc`) and python3. Every source is assembled for the SH-2 (`-isa=sh2`), so an instruction the console lacks fails the build.
 # Usage: build.sh [outdir] [--security-blob FILE]   (the blob fills the licence area for a console whose BIOS checks it; it is never kept in the repo)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +9,7 @@ out="${1:-$here/prebuilt}"; shift || true
 mkdir -p "$out"
 prefix="$("$here/../../build/toolchains.sh" sh)"
 . "$here/../../build/sh-env.sh"
-cc="${prefix}gcc-13"; command -v "$cc" >/dev/null 2>&1 || cc="${prefix}gcc"
+cc="$("$here/../../build/toolchains.sh" sh --cc)"
 tmp="$(mktemp -d)"; trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
 python3 "$here/layout.py" "$tmp"
 "$cc" -m4-nofpu -mb -Os -ffreestanding -fno-pic -fno-asynchronous-unwind-tables -fno-stack-protector -Wall -Werror -I"$tmp" -S "$here/probe.c" -o "$tmp/probe.s"

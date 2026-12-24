@@ -56,9 +56,9 @@ version = "1.0.1"
 "o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"
 
 [saturn]
-version = "1.0.0"
+version = "1.0.2"
 
 [saturn.sha256]
-"saturn-jp.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"
-"saturn-yaba.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"
-"saturn.bin" = "8b081fb5c6e74a4e2ecaebbd80deb94a0ca36b03f0721f6742d2d0e83ab3101a"
+"saturn-jp.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
+"saturn-yaba.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
+"saturn.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"

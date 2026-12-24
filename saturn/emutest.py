@@ -35,6 +35,11 @@ def prefix():
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def compiler():
+    """The pinned GCC (build/toolchains.sh), where prefix() found a toolchain."""
+    return subprocess.run([os.path.join(ROOT, "build", "toolchains.sh"), "sh", "--cc"], capture_output=True, text=True, check=True).stdout.strip()
+
+
 def image():
     if not _built:
         tmp = tempfile.TemporaryDirectory()
@@ -54,7 +59,7 @@ def build_program(tmp, disc, sources):
         src = os.path.join(HERE, "tests", name)
         if name.endswith(".c"):
             asm = obj + ".s"
-            subprocess.run([pre + "gcc", "-m4-nofpu", "-mb", "-Os", "-ffreestanding", "-fno-builtin", "-fno-pic", "-fno-jump-tables",
+            subprocess.run([compiler(), "-m4-nofpu", "-mb", "-Os", "-ffreestanding", "-fno-builtin", "-fno-pic", "-fno-jump-tables",
                             "-fno-tree-loop-distribute-patterns", "-Wall", "-Werror", "-S", src, "-o", asm], check=True)
             src = asm
         subprocess.run([pre + "as", "-big", "-isa=sh2", src, "-o", obj], check=True)

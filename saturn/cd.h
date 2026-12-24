@@ -212,8 +212,10 @@ static int cd_read(u32 lsn, u32 count, u32 dst)
     if (cd_cmd(0x4800, 0, 0, 0, HIRQ_ESEL, 0) < 0)
         return 0;
     /* 0x80 in the high byte of a position marks it as a FAD; the end of a FAD play is a sector count. */
-    if (cd_cmd(0x1080 | hi16(fad), fad & 0xFFFF, 0x0080, count, HIRQ_PEND, 0) < 0)
+    if (cd_cmd(0x1080 | hi16(fad), fad & 0xFFFF, 0x0080, count, 0, 0) < 0)
         return 0;
+    /* The count, not the play-end flag, says when the sectors are in: after a return from the screen one of the cores we run has been
+     * seen never to raise the flag for this read. */
     while (cd_count() < count) {
         while (!poll_frame()) {}
         if (!--frames)
