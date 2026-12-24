@@ -10,6 +10,7 @@ Python 3.10+, standard library only. Tests: `python3 -m unittest discover tools`
 | `release/` | versions, release zip, CI plan (`release/README.md`) |
 | `guard/` | the no-BIOS, licence, CHANGELOG, term and header-routine guards |
 | `cvcase/`, `intvcase/`, `o2case/`, `intvrom/` | patch one case into a system's call-test cart; the Intellicart `.rom` writer and parser |
+| `ps1run/` | runs the PlayStation behaviour checks on two emulator cores (`ps1run/README.md`) |
 | `saturnrun/` | runs the Sega Saturn test discs on two emulator cores (`saturnrun/README.md`) |
 | `z80sim/`, `mcs48sim/` | small CPU cores for tests of the images that need one |
 

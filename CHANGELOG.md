@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### ps1 1.0.0
+- PlayStation BIOS released: ready for everyday use
+
 ### saturn 1.0.2
 - Second Start no longer waits on a flag that never comes
 

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# The Japanese glyph font the build downloads (../fetch_font.py). It is not committed; README.md says what it is and under which licence.
+file = "unifont_jp-18.0.02.hex.gz"
+url = "https://unifoundry.com/pub/unifont/unifont-18.0.02/font-builds/unifont_jp-18.0.02.hex.gz"
+sha256 = "f70435d314175d48c675369e4cfd3fe4545dc5097482927f6e9b0527b5ddd968"

@@ -55,6 +55,7 @@ for build in */build.sh; do
   done
   [ "$missing" = 0 ] || { fail=1; continue; }
   [ "$arch" = sh ] && . build/sh-env.sh   # a user-level SH toolchain needs its library directory for as, ld, nm
+  [ "$arch" = mipsel ] && . build/mipsel-env.sh   # the same for a user-level mipsel toolchain
   step "$dir: build"
   mkdir -p "$tmp/$dir"
   KEEP_ELF="$tmp/$dir/elf" "$dir/build.sh" "$tmp/$dir/out" >/dev/null
@@ -103,6 +104,7 @@ if [ "$run_tests" = 1 ]; then
   python3 -W ignore::ResourceWarning -m unittest discover -s coleco -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s intv -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s saturn -p 'test_*.py' || fail=1
+  python3 -W ignore::ResourceWarning -m unittest discover -s ps1 -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s testcarts/fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s branding/options/src -p 'test_*.py' || fail=1

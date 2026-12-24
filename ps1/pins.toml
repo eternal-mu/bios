@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pinned fixed addresses of the PlayStation BIOS, from public documentation (psx-spx: "BIOS Function Summary" and the CPU's reset and exception
+# vectors). Checked against the ELF symbols by tools/romfix pin-check (check.sh): the symbol must sit exactly at the address.
+# Not pinned: kernel routines (programs reach them through the three call vectors). The date and maker string at BFC00100h and BFC00108h sit in
+# reset.s's header; the string psx-spx lists at BFC7FF32h is not carried.
+
+[image]
+base = 0xBFC00000   # the 512 KiB image in the KSEG1 boot area
+
+[[symbol]]
+name = "_reset"            # the CPU starts here
+address = 0xBFC00000
+
+[[symbol]]
+name = "__vector_80"       # general exception vector once the kernel is in RAM
+address = 0x00000080
+
+[[symbol]]
+name = "__vector_a0"       # A0h call table entry
+address = 0x000000A0
+
+[[symbol]]
+name = "__vector_b0"       # B0h call table entry
+address = 0x000000B0
+
+[[symbol]]
+name = "__vector_c0"       # C0h call table entry
+address = 0x000000C0

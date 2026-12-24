@@ -58,9 +58,10 @@ def ensure_core(name: str) -> str:
         _run(["git", "-C", src, "fetch", "-q", "--depth", "1", pin["repo"], pin["commit"]])
         _run(["git", "-C", src, "checkout", "-q", "FETCH_HEAD"])
         wrap = shlex.split(os.environ.get("MAKE_WRAPPER", ""))
+        extra = ["-f", pin["makefile"]] if pin.get("makefile") else []
         if pin.get("prepare"):     # a make target run first
-            _run(wrap + ["make", "-C", os.path.join(src, pin["build_dir"]), pin["prepare"]])
-        _run(wrap + ["make", "-j%d" % (os.cpu_count() or 2), "-C", os.path.join(src, pin["build_dir"])])
+            _run(wrap + ["make", "-C", os.path.join(src, pin["build_dir"])] + extra + [pin["prepare"]])
+        _run(wrap + ["make", "-j%d" % (os.cpu_count() or 2), "-C", os.path.join(src, pin["build_dir"])] + extra)
         built = os.path.join(src, pin["artifact"])
         if not os.path.isfile(built):
             raise ProvisionError("%s: build produced no %s" % (name, pin["artifact"]))
