@@ -23,12 +23,17 @@ def patch(name):
 def handler(c) -> int:
     """H: the word of entry C0:06."""
     return c.m.u32(B(c, 0x56) + 0x18)
+I_MASK = 0x1f801074
 
 
 def write_code(c, at: int, words) -> None:
-    """Words into memory as a program stores them, then FlushCache."""
+    """Words into memory as a program stores them, then FlushCache. A program is never half way through the handler it is writing; the runner
+    writes from outside the processor, which may have stopped inside one, so no interrupt is let in until the store is done."""
+    mask = c.m.read16(I_MASK)
+    c.m.write16(I_MASK, 0)
     c.m.put32(at, *words)
     A(c, 0x44)
+    c.m.write16(I_MASK, mask)
 
 
 def read_words(c, at: int, n: int):

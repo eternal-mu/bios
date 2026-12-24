@@ -67,11 +67,8 @@ class LeftOut(unittest.TestCase):
         r = fw.self_test(b"", CELLS, only, execute=executor())
         self.assertEqual((r.total, r.failed), (1, 0))
 
-    def test_the_screen_checks_leave_out_the_one_cell_with_the_known_fault(self):
-        left = sorted((c.key, c.not_in) for c in suites.CASES if c.not_in)
-        cell = (("beetle", "eu"),)
-        self.assertEqual(left, [("nodisc: lid open: its own screen by frame 600", cell), ("nodisc: lid open: the screen stays up", cell),
-                                ("nodisc: unreadable disc: its own screen by frame 600", cell), ("nodisc: unreadable disc: the screen stays up", cell)])
+    def test_no_check_leaves_a_cell_out(self):
+        self.assertEqual([c.key for c in suites.CASES if c.not_in], [])
 
 
 class Totals(unittest.TestCase):

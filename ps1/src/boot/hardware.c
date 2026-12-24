@@ -46,6 +46,35 @@ static void counters_start(void) {
     }
 }
 
+/* Waits for counter 1 to count a scanline on. Bounded: a counter that stands still must not hold up the boot. */
+static int next_line(void) {
+    uint16_t at = TIMER_VALUE(1);
+    for (uint32_t n = 0x10000; n; n--)
+        if (TIMER_VALUE(1) != at) return 1;
+    return 0;
+}
+
+/* 200 scanlines in the PAL mode: counter 1 counts them, counter 2 the CPU clock / 8 meanwhile (region.c has the figures). One field goes by
+   first, so that the change of mode has taken hold wherever it waits for a field's end. */
+int console_is_pal(void) {
+    uint32_t ticks = 0;
+    GP1 = 0;
+    GP1 = 0x08000008u;
+    TIMER_MODE(1) = 0x100;
+    TIMER_MODE(2) = 0x200;
+    int line = 0;
+    while (line < 314 && next_line()) line++;
+    if (line == 314) {
+        uint16_t lines = TIMER_VALUE(1), from = TIMER_VALUE(2);
+        while ((uint16_t)(TIMER_VALUE(1) - lines) < 200 && next_line()) {}
+        if ((uint16_t)(TIMER_VALUE(1) - lines) >= 200) ticks = (uint16_t)(TIMER_VALUE(2) - from);
+    }
+    TIMER_MODE(1) = 0; /* as counters_start left them */
+    TIMER_MODE(2) = 0;
+    GP1 = 0;
+    return clock_is_pal(ticks);
+}
+
 void hardware_start(void) {
     gte_start();
     spu_start();

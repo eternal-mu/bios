@@ -68,7 +68,8 @@ Source: public documentation (psx-spx).
 
 ## Boot order
 
-reset (cache, memory control, RAM clear) → copy resident part, vectors, tables → devices → drive region → video mode →
+reset (cache, memory control, RAM clear) → copy resident part, vectors, tables → devices → drive region (the video clock's
+where the drive names no Europe) → video mode →
 animation (drawn from a vertical blank chain element), and behind it the drive's start → read `SYSTEM.CNF` → `SetConf` →
 load the program → wait for the picture to finish → hand-off state → `Exec`.
 

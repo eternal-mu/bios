@@ -11,7 +11,7 @@ ps1run.py run --bios <image> [--core C --region R] [--disc none]      one boot: 
 choice: --core beetle|rearmed|rearmed-drc|all  --region na|eu|jp|all  --suite a,b|all  --only <part of a check name>  --seed S  --fuzz N  --jobs N
 ```
 
-A cell is a core and a region. The total is checks times cells, whatever the image does: a check that hangs, an image that never hands off and a core that crashes are all failures. The one exception: the two checks of the BIOS's own screen are not run on Beetle's European machine, where `ps1/README.md` names the fault. Output is a verdict: the check's name, then per failing cell how many inputs were wrong (or differ) and their numbers. No value, address or error text read from an image is printed. Exit 0 only if nothing failed.
+A cell is a core and a region. The total is checks times cells, whatever the image does: a check that hangs, an image that never hands off and a core that crashes are all failures. Output is a verdict: the check's name, then per failing cell how many inputs were wrong (or differ) and their numbers. No value, address or error text read from an image is printed. Exit 0 only if nothing failed.
 
 ## Suites
 

@@ -29,7 +29,7 @@ To contribute, see `CONTRIBUTING.md`.
 | PC Engine CD | System Card 3 | HuC6280 | | | planned |
 | Sega CD | Mega-CD / Sega CD | 68000 | | | planned |
 | `saturn/` | Sega Saturn | SH-2 x2 | `mpr-17933.bin`, `sega_101.bin`, `saturn_bios.bin` | 1.0.2 | released |
-| `ps1/` | Sony PlayStation | MIPS R3000A | `scph5500.bin`, `scph5501.bin`, `scph5502.bin` | 1.0.0 | released |
+| `ps1/` | Sony PlayStation | MIPS R3000A | `scph5500.bin`, `scph5501.bin`, `scph5502.bin` | 1.1.0 | released |
 
 **Released** is ready for everyday use. **In progress** works in part and may not start every game. **Planned** isn't usable yet.
 
