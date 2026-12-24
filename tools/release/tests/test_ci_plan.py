@@ -40,7 +40,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn("branding/options/src/brand_core.py", inputs["neogeo"])
         self.assertIn("branding/options/src/brand_core.py", inputs["a5200"])   # a5200 generates its character set and animation from the brand source too
         self.assertIn("branding/options/src/brand_core.py", inputs["coleco"])      # its boot screen is generated from the same sources
-        self.assertEqual(ci.plan(["branding/options/src/brand_core.py"], ci.bios_dirs(root), inputs=inputs)["bios"], ["a5200", "a7800", "coleco", "fds", "neogeo", "saturn"])   # a7800, fds and saturn generate their boot animation from the brand source too
+        self.assertEqual(ci.plan(["branding/options/src/brand_core.py"], ci.bios_dirs(root), inputs=inputs)["bios"], ["a5200", "a7800", "coleco", "fds", "neogeo", "ps1", "saturn"])   # a7800, fds, ps1 and saturn generate their boot animation from the brand source too
 
     def test_tools_alone_runs_only_tests(self):
         self.assertEqual(ci.plan(["tools/romfix/romfix.py"], ALL), {"bios": [], "emu": [], "tests": True})

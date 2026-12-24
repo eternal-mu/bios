@@ -79,3 +79,23 @@ commit = "09ed8e5b2e97e7a848ea2514545c34c7b809e399"
 build_dir = "yabause/src/libretro"
 prepare = "generate-files"      # a make target run first
 artifact = "yabause/src/libretro/yabasanshiro_libretro.so"
+
+[beetle_psx]                    # PlayStation (libretro Beetle PSX, GPL-2.0, a test tool only), used by tools/ps1run. Reads scph5500.bin for Japan, scph5501.bin for North America or scph5502.bin for Europe from the system folder: any 512 KiB file
+repo = "https://github.com/libretro/beetle-psx-libretro.git"
+commit = "cdc738e5d8fab3e95af236c0f201e259f41692ee"
+build_dir = "."
+artifact = "mednafen_psx_libretro.so"
+
+[pcsx_rearmed_drc]              # PCSX-ReARMed again, for tools/ps1run's recompiler cell only: its dynamic recompiler takes a register jump in RAM as one within the same segment, which the pin below does not
+repo = "https://github.com/libretro/pcsx_rearmed.git"
+commit = "050995286239a066f7cfaf74900350b697161a80"
+build_dir = "."
+makefile = "Makefile.libretro"
+artifact = "pcsx_rearmed_libretro.so"
+
+[pcsx_rearmed]                  # PlayStation, the second, independent core (libretro PCSX-ReARMed, GPL-2.0, a test tool only), used by tools/ps1run. Picks the BIOS file from the system folder by name
+repo = "https://github.com/libretro/pcsx_rearmed.git"
+commit = "e18c57469424764a191275868fa292da5899cb42"
+build_dir = "."
+makefile = "Makefile.libretro"
+artifact = "pcsx_rearmed_libretro.so"

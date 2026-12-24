@@ -15,6 +15,10 @@ for run in a-first b-second; do
   mkdir -p "$tmp/$run/branding/options/src" "$tmp/$run/branding/fonts"
   cp "$root/branding/options/src/brand_core.py" "$root/branding/options/src/pixelfont.py" "$root/branding/options/src/make_options.py" "$tmp/$run/branding/options/src/"
   cp "$root/branding/fonts/PressStart2P-Regular.ttf" "$tmp/$run/branding/fonts/"
+  # image padding and checksums (ps1/build.sh pads with it)
+  mkdir -p "$tmp/$run/tools/romfix" && cp "$root/tools/romfix/romfix.py" "$tmp/$run/tools/romfix/"
+  # where a downloaded build input is cached (ps1/fetch_font.py takes the dir from it)
+  mkdir -p "$tmp/$run/tools/emuboot" && cp "$root/tools/emuboot/provision.py" "$tmp/$run/tools/emuboot/"
   find "$tmp/$run/$name/prebuilt" -type f -name '*.bin' -delete 2>/dev/null || true
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}" "$tmp/$run/$name/build.sh" "$tmp/$run/out" >/dev/null
   (cd "$tmp/$run/out" && sha256sum -- *.bin) > "$tmp/$run.sha"

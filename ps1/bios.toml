@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MPL-2.0
+# Manifest inputs for ps1 (read by tools/manifest).
+[bios]
+name = "ps1"
+title = "PlayStation BIOS (512 KiB, MIPS R3000A)"
+arch = "mipsel"
+licence = "MPL-2.0 AND OFL-1.1"   # the code is MPL-2.0; the Japanese glyphs in the image are OFL-1.1 (fonts/README.md)
+version = "1.0.0"
+released = true
+sources = [
+  "ps1/bios.ld",
+  "ps1/build.sh",
+  "ps1/gen_boot.py",
+  "ps1/gen_kanji.py",
+  "ps1/fetch_font.py",
+  "ps1/fonts/unifont.toml",
+  "ps1/fonts/OFL-1.1.txt",
+  "tools/emuboot/provision.py",   # fetch_font.py takes the cache dir from it
+  "ps1/include/boot.h",
+  "ps1/include/cd.h",
+  "ps1/include/files.h",
+  "ps1/include/hw.h",
+  "ps1/include/io.h",
+  "ps1/include/kernel.h",
+  "ps1/src/boot/boot.c",
+  "ps1/src/boot/cnf.c",
+  "ps1/src/boot/gte.s",
+  "ps1/src/boot/hardware.c",
+  "ps1/src/boot/kanji.c",
+  "ps1/src/boot/picture.c",
+  "ps1/src/cd/cdfs.c",
+  "ps1/src/cd/cdrom.c",
+  "ps1/src/cd/exe.c",
+  "ps1/src/cd/exec.s",
+  "ps1/src/cd/files.c",
+  "ps1/src/cd/iso.c",
+  "ps1/src/io/bu.c",
+  "ps1/src/io/budev.c",
+  "ps1/src/io/card.c",
+  "ps1/src/io/card.h",
+  "ps1/src/io/pad.c",
+  "ps1/src/io/sio.c",
+  "ps1/src/io/wire.c",
+  "ps1/src/kernel/conv.c",
+  "ps1/src/kernel/event.c",
+  "ps1/src/kernel/exception.c",
+  "ps1/src/kernel/gpu.c",
+  "ps1/src/kernel/heap.c",
+  "ps1/src/kernel/krom.c",
+  "ps1/src/kernel/libc.c",
+  "ps1/src/kernel/misc.c",
+  "ps1/src/kernel/patch.s",
+  "ps1/src/kernel/printf.c",
+  "ps1/src/kernel/sort.c",
+  "ps1/src/kernel/tables.c",
+  "ps1/src/kernel/thread.c",
+  "ps1/src/kernel/timers.c",
+  "ps1/src/kernel/vectors.s",
+  "ps1/src/reset.s",
+  "build/common.mk",
+  "build/mipsel.mk",
+  "build/mipsel-env.sh",
+  "branding/options/src/brand_core.py",
+  "branding/options/src/pixelfont.py",
+  "branding/options/src/make_options.py",
+  "branding/fonts/PressStart2P-Regular.ttf",
+]
+pins = "ps1/pins.toml"
+root_name = "scph5501.bin"   # the file name Beetle PSX reads for a North American disc; scph5500.bin for Japan and scph5502.bin for Europe are the same bytes
+
+[[image]]
+file = "ps1.bin"
+system = "psx"
+default = true

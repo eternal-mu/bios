@@ -29,7 +29,7 @@ To contribute, see `CONTRIBUTING.md`.
 | PC Engine CD | System Card 3 | HuC6280 | | | planned |
 | Sega CD | Mega-CD / Sega CD | 68000 | | | planned |
 | `saturn/` | Sega Saturn | SH-2 x2 | `mpr-17933.bin`, `sega_101.bin`, `saturn_bios.bin` | 1.0.2 | released |
-| PlayStation | PS1 | MIPS R3000A | | | planned |
+| `ps1/` | Sony PlayStation | MIPS R3000A | `scph5500.bin`, `scph5501.bin`, `scph5502.bin` | 1.0.0 | released |
 
 **Released** is ready for everyday use. **In progress** works in part and may not start every game. **Planned** isn't usable yet.
 
@@ -42,7 +42,7 @@ Neo Geo emulators expect a zip with several files: see `neogeo/README.md`. Each 
 
 ## Build it
 
-`./check.sh <bios>` builds one system and compares the result with `prebuilt/`; `./check.sh` does them all. You need bash, make, Python 3.11 or later and the system's cross tools, and `build/toolchains.sh <arch>` says how to install those. The Saturn needs GCC 13, no other major.
+`./check.sh <bios>` builds one system and compares the result with `prebuilt/`; `./check.sh` does them all. You need bash, make, Python 3.11 or later and the system's cross tools, and `build/toolchains.sh <arch>` says how to install those. The Saturn needs GCC 13, no other major; the PlayStation GCC 12, installed by `build/install-mipsel-gcc.sh`.
 
 ## Legal
 

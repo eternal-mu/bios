@@ -77,6 +77,9 @@ jobs:
       - name: Install the CP1610 assembler (the same pinned asl)
         if: matrix.bios == 'intv'
         run: build/install-asl.sh
+      - name: Install the pinned mipsel compiler (Ubuntu 26.04 has none; pinned packages)
+        if: matrix.bios == 'ps1'
+        run: build/install-mipsel-gcc.sh
       - name: check.sh ${{ matrix.bios }}
         run: ./check.sh "${{ matrix.bios }}"
   # Boots each BIOS's own test carts on the pinned headless emulators (tools/emuboot), with the images built fresh.
@@ -142,6 +145,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh) $(build/toolchains.sh z80 --package) $mame
       - name: Install the 8048 and CP1610 assembler (no distro package; pinned build from source)
         run: build/install-asl.sh
+      - name: Install the pinned mipsel compiler (Ubuntu 26.04 has none; pinned packages)
+        run: build/install-mipsel-gcc.sh
       - name: Build the pinned emulator cores
         run: python3 -I tools/emuboot/emuboot.py fetch neogeo
       - name: Boot the release's containers as they ship

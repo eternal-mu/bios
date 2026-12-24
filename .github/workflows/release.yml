@@ -29,6 +29,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh)
       - name: Install the 8048 assembler (no distro package; pinned build from source)
         run: build/install-asl.sh
+      - name: Install the pinned mipsel compiler (Ubuntu 26.04 has none; pinned packages)
+        run: build/install-mipsel-gcc.sh
       # The dispatch path commits to main and pushes a tag with the workflow's own token (contents: write). That works on the public repo
       # only when no branch rule blocks github-actions from pushing to main; where one does, push the tag from a maintainer's checkout instead
       # (scripts/release.sh <version>, then the v*.*.* tag trigger below builds and publishes). It is refused while the repository is not public.
