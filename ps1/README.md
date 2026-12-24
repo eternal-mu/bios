@@ -18,7 +18,7 @@ The three names take the same file: copy it once for each region you play.
 
 ## What works
 
-- Starting a disc, in NTSC or PAL after the drive's region. The boot screen lasts 1.5 seconds: 90 frames at 60 Hz, 75 at 50 Hz.
+- Starting a disc, in NTSC or PAL after the drive's region, or after the console's own video clock where the drive names no European region. The boot screen lasts 1.5 seconds: 90 frames at 60 Hz, 75 at 50 Hz.
 - The system calls programs make: files on disc and memory card, loading further programs, events, threads, timers and the C library.
 - Controllers and memory cards.
 - The system's Japanese text routine, with glyphs from GNU Unifont.
@@ -26,7 +26,7 @@ The three names take the same file: copy it once for each region you play.
 
 ## Known limits
 
-- On a European machine, Beetle PSX shows a black screen until the program draws: no boot screen, no no-disc screen.
+- Beetle PSX's European picture has one field black on a few rows across the middle of the boot and no-disc screens.
 - Never run on a real console.
 - There is no memory card manager and no audio CD player.
 

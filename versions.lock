@@ -56,10 +56,10 @@ version = "1.0.1"
 "o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"
 
 [ps1]
-version = "1.0.0"
+version = "1.1.0"
 
 [ps1.sha256]
-"ps1.bin" = "c8a5065593b780e763c85a2733f8eba5b40bc2698955e3e309526db33b360bcd"
+"ps1.bin" = "7565427c5e12d313c02425824dcd748c71e15f3133e5dfd18c6b646494a83a5d"
 
 [saturn]
 version = "1.0.2"

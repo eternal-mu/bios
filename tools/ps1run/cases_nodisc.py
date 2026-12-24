@@ -8,7 +8,6 @@ from .host import layout
 CASES, case = fw.collector()
 
 BOOT_FRAMES = 1800
-NO_SCREEN = (("beetle", "eu"),)     # the known fault in ps1/README.md: the screen is not judged here
 
 
 def pictured(c) -> bool:
@@ -52,8 +51,8 @@ def _screen(media):
         c.m.set_tray(False)
         c.expect(boots(c))
 
-    case("nodisc", "%s: its own screen by frame 600" % what, boot=media, not_in=NO_SCREEN)(shown)
-    case("nodisc", "%s: the screen stays up" % what, boot=media, not_in=NO_SCREEN)(stays)
+    case("nodisc", "%s: its own screen by frame 600" % what, boot=media)(shown)
+    case("nodisc", "%s: the screen stays up" % what, boot=media)(stays)
     # nothing promises that the disc put in after an unreadable one boots, so only our own image is held to it
     case("nodisc", "%s: a disc put in later boots" % what, boot=media)(fw.ours_only(later) if media == "bad" else later)
 

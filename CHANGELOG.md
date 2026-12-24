@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### ps1 1.1.0
+- PlayStation boot and no-disc screens now show on European machines
+
 ### ps1 1.0.0
 - PlayStation BIOS released: ready for everyday use
 

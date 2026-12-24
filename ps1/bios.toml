@@ -5,7 +5,7 @@ name = "ps1"
 title = "PlayStation BIOS (512 KiB, MIPS R3000A)"
 arch = "mipsel"
 licence = "MPL-2.0 AND OFL-1.1"   # the code is MPL-2.0; the Japanese glyphs in the image are OFL-1.1 (fonts/README.md)
-version = "1.0.0"
+version = "1.1.0"
 released = true
 sources = [
   "ps1/bios.ld",
@@ -28,6 +28,7 @@ sources = [
   "ps1/src/boot/hardware.c",
   "ps1/src/boot/kanji.c",
   "ps1/src/boot/picture.c",
+  "ps1/src/boot/region.c",
   "ps1/src/cd/cdfs.c",
   "ps1/src/cd/cdrom.c",
   "ps1/src/cd/exe.c",

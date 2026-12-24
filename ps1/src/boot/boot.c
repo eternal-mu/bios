@@ -96,7 +96,7 @@ static void boot(const BootConfig *kept) {
     start_kernel();
     hardware_start();
     cd_reset();
-    video_start(cd_region_is_pal(), warm); /* the drive starts up behind the animation */
+    video_start(cd_region_is_pal() || console_is_pal(), warm); /* the drive starts up behind the animation */
     wait_for_disc(warm);
     while (!video_finished()) {}
     video_stop();

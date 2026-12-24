@@ -49,13 +49,11 @@ register("gte_zsf4", "GTE ZSF4", 0x100, 0xffff)
 
 @case("state", "hand-off: the display is on, 640 x 480 interlaced, in the region's video mode")
 def display(c):
-    """ "Display enabled (`GPUSTAT` bit 23 = 0), 640 x 480 interlaced; PAL from a European image, NTSC otherwise"
-
-    The PAL bit is not judged on a European machine: neither core answers the drive's region test with a European string."""
+    """ "Display enabled (`GPUSTAT` bit 23 = 0), 640 x 480 interlaced; PAL from a European image, NTSC otherwise" """
     got = c.m.snapshot()["gpustat"]
     c.expect(not got & 1 << 23, got)
-    mode = (got >> 16) & (0x6f if c.region == "eu" else 0x7f)
-    c.expect(mode == 0x4e, mode)
+    mode = (got >> 16) & 0x7f
+    c.expect(mode == (0x5e if c.region == "eu" else 0x4e), mode)
 
 
 MEMORY_CONTROL = (0x1f000000, 0x1f802000, 0x0013243f, 0x00003022, 0x0013243f, 0x200931e1, 0x00020943, 0x00070777, 0x0000132c)
