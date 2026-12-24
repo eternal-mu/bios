@@ -100,6 +100,7 @@ jobs:
       - name: Install toolchains and MAME
         run: |
           pkgs="$(build/ci-deps.sh '${{ matrix.bios }}') $(build/toolchains.sh z80 --package)"
+          if [ '${{ matrix.bios }}' = saturn ]; then pkgs="$pkgs libgl-dev libegl1 libgl1-mesa-dri"; fi   # the second Saturn core draws with OpenGL only
           if [ '${{ matrix.bios }}' = neogeo ]; then pkgs="$pkgs mame=$(python3 -I -c 'import tomllib;print(tomllib.load(open("tools/emuboot/pins.toml","rb"))["mame"]["version"])')"; fi
           sudo apt-get update && sudo apt-get install -y --no-install-recommends $pkgs
       - name: Install the 8048 assembler (no distro package; pinned build from source)

@@ -35,6 +35,7 @@ class Trace:
     crashed: Optional[str] = None   # why the run did not complete (never emulator log text: logs can carry real BIOS checksums)
     notes: List[str] = field(default_factory=list)
     shots: Dict[int, Tuple[int, int, bytes]] = field(default_factory=dict)   # key frame -> (width, height, 4-byte pixels) for failure artifacts
+    checks: Optional[List[Check]] = None   # a run that judged itself (saturn.py: a test suite): judge() passes these through
 
 
 @dataclass
@@ -59,6 +60,7 @@ class Check:
     id: str
     ok: bool
     detail: str = ""
+    na: str = ""          # why this emulator cannot judge it: neither a pass nor a failure
 
 
 @dataclass
@@ -69,17 +71,21 @@ class Outcome:
 
     @property
     def ok(self) -> bool:
-        return bool(self.checks) and all(c.ok for c in self.checks)
+        judged = [c for c in self.checks if not c.na]
+        return bool(judged) and all(c.ok for c in judged)
 
     def to_dict(self) -> dict:
-        return {"emu": self.emu, "ok": self.ok, "checks": [{"id": c.id, "ok": c.ok, "detail": c.detail} for c in self.checks],
+        return {"emu": self.emu, "ok": self.ok, "checks": [{"id": c.id, "ok": c.ok, "detail": c.detail, **({"na": c.na} if c.na else {})} for c in self.checks],
                 "digests": {str(k): v for k, v in sorted(self.digests.items())}}
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), sort_keys=True)
 
 
-def judge(trace: Trace, probe: Probe, spec: Spec) -> Outcome:
+def judge(trace: Trace, probe: Optional[Probe], spec: Spec) -> Outcome:
+    if probe is None:   # a self-judging run: its own checks, or why it did not complete
+        broke = [] if trace.crashed is None else [Check("boot", False, trace.crashed)]
+        return Outcome(trace.emu, broke + list(trace.checks or []))
     checks: List[Check] = []
     snaps = sorted((s for s in trace.snaps if s.result), key=lambda s: s.frame)
     complete = trace.crashed is None and trace.frames_run >= spec.frames

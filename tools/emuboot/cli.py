@@ -18,7 +18,7 @@ import sys
 import tempfile
 from typing import List
 
-from . import provision, runner
+from . import provision, runner, saturn
 
 
 def emit_summary(path: str, text: str) -> None:
@@ -48,6 +48,8 @@ def cmd_matrix(args) -> int:
             items = runner.neogeo_items(root, tmp, emus, args.image, args.case, args.prebuilt)
         elif args.bios in runner.GENERIC:
             items, notes = runner.generic_items(root, args.bios)
+        elif args.bios == "saturn":
+            items, notes = saturn.items(root)
         elif os.path.isfile(os.path.join(root, args.bios, "bios.toml")):
             return finish("emu boot: " + args.bios, [], [], ["SKIPPED: no emulator boot check is defined for %s yet" % args.bios], args)
         else:

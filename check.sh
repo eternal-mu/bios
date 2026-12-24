@@ -54,6 +54,7 @@ for build in */build.sh; do
     build/toolchains.sh "$x" >/dev/null || { echo "$dir: no $x toolchain (extra_arch)" >&2; missing=1; }
   done
   [ "$missing" = 0 ] || { fail=1; continue; }
+  [ "$arch" = sh ] && . build/sh-env.sh   # a user-level SH toolchain needs its library directory for as, ld, nm
   step "$dir: build"
   mkdir -p "$tmp/$dir"
   KEEP_ELF="$tmp/$dir/elf" "$dir/build.sh" "$tmp/$dir/out" >/dev/null
@@ -86,6 +87,7 @@ for build in */build.sh; do
 done
 if [ "$run_tests" = 1 ]; then
   step "unit tests"
+  . build/sh-env.sh   # the Saturn tests assemble small programs: same library directory as the build
   for g in tools/guard/*.py; do   # every guard present in this checkout (a checkout may carry more than another); terms.py reads the extra lists, if any
     [ "${g##*/}" = __init__.py ] || python3 -I "$g" >/dev/null || fail=1   # (git config reliabios.terms names the directory of extra term lists)
   done
@@ -100,6 +102,7 @@ if [ "$run_tests" = 1 ]; then
   python3 -W ignore::ResourceWarning -m unittest discover -s neogeo/zoom -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s coleco -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s intv -p 'test_*.py' || fail=1
+  python3 -W ignore::ResourceWarning -m unittest discover -s saturn -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s testcarts/fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s branding/options/src -p 'test_*.py' || fail=1

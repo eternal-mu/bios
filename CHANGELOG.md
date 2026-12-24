@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### saturn 1.0.0
+- First Saturn BIOS: starts discs, keeps saves, plays audio CDs
+
 ### a5200 1.0.6
 - Programs that read presets, glyphs and reset tail now run
 

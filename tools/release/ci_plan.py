@@ -6,7 +6,7 @@
 Docs-only changes (*.md except CHANGELOG.md, docs/**) plan nothing. versions.lock and CHANGELOG.md run the unit tests, which hold the version check. build/**, check.sh and .github/** rebuild every BIOS. A change inside a BIOS dir
 builds that BIOS, and so does a change to a file outside it that the BIOS's bios.toml lists in `sources` (the brand source its boot animation is generated from). tools/** and any other non-doc change run only the unit tests. --all, or a base that is missing or unreachable, plans everything.
 `emu` (the BIOS dirs whose test carts are booted on the emulators, tools/emuboot) is `bios` plus: every BIOS when tools/emuboot/** or tools/release/** changed,
-and the BIOS a testcarts/<bios>/ change belongs to.
+the BIOS a testcarts/<bios>/ change belongs to, and saturn when its runner (tools/saturnrun/**) changed.
 """
 import argparse
 import json
@@ -33,6 +33,8 @@ def emu_plan(files, all_bios, bios):
         parts = f.split("/")
         if parts[0] == "testcarts" and len(parts) > 2 and parts[1] in all_bios:
             emu.add(parts[1])
+        if f.startswith("tools/saturnrun/") and "saturn" in all_bios:
+            emu.add("saturn")
     return sorted(emu)
 
 

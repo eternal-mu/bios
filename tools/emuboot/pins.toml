@@ -66,3 +66,16 @@ repo = "https://github.com/libretro/FreeIntv.git"
 commit = "23fdc03330c31dc7c866ef216a74baf25e4095e5"
 build_dir = "."
 artifact = "freeintv_libretro.so"   # the Makefile default on unix: confirm at the first fetch
+
+[beetle_saturn]                 # Sega Saturn (libretro Beetle Saturn, GPL-2.0-or-later, a test tool only), used by tools/saturnrun. Reads mpr-17933.bin (NA/EU) or sega_101.bin (JP) from the system folder: any 512 KiB file, no hash check
+repo = "https://github.com/libretro/beetle-saturn-libretro.git"
+commit = "0094b49fc0c01acb6d6636506559ed6c7378ae1f"
+build_dir = "."
+artifact = "mednafen_saturn_libretro.so"
+
+[yabasanshiro]                  # Sega Saturn, the second core of tools/saturnrun (GPL-2.0-or-later, a test tool only). Draws with OpenGL only; reads saturn_bios.bin. The library must keep its symbols
+repo = "https://github.com/libretro/yabause.git"
+commit = "09ed8e5b2e97e7a848ea2514545c34c7b809e399"
+build_dir = "yabause/src/libretro"
+prepare = "generate-files"      # a make target run first
+artifact = "yabause/src/libretro/yabasanshiro_libretro.so"
