@@ -22,6 +22,19 @@ for a in "$@"; do
 done
 [ "$run_bios" = 1 ] || [ "$emu" = 1 ] || only=()
 step() { echo "== $*"; }
+run() {   # run NAME CMD...: a step that fails says which one it was, also when the step itself says nothing
+  local name="$1"; shift
+  "$@" || { echo "check: step failed (exit $?): $name" >&2; fail=1; }
+}
+# The PlayStation tests read a font pinned by sha256 (ps1/fonts/unifont.toml), downloaded on first use: fetched in its own step, so a bad reply is tried again.
+ps1_font() {
+  local try
+  for try in 1 2 3; do
+    python3 -I -c 'import sys; sys.path.insert(0, "ps1"); import fetch_font; fetch_font.fetch()' && return 0
+    [ "$try" = 3 ] || sleep "${RETRY_SLEEP:-10}"
+  done
+  return 1
+}
 wanted() { [ "$run_bios" = 1 ] || return 1; [ "${#only[@]}" = 0 ] && return 0; local d; for d in "${only[@]}"; do [ "$d" = "$1" ] && return 0; done; return 1; }
 if [ "$emu" = 1 ]; then
   # --emu: the arguments are the BIOS dirs to boot (default: every non-planned one); the build/compare loop below is skipped
@@ -90,26 +103,15 @@ if [ "$run_tests" = 1 ]; then
   step "unit tests"
   . build/sh-env.sh   # the Saturn tests assemble small programs: same library directory as the build
   for g in tools/guard/*.py; do   # every guard present in this checkout (a checkout may carry more than another); terms.py reads the extra lists, if any
-    [ "${g##*/}" = __init__.py ] || python3 -I "$g" >/dev/null || fail=1   # (git config reliabios.terms names the directory of extra term lists)
+    [ "${g##*/}" = __init__.py ] || run "$g" python3 -I "$g" >/dev/null   # (git config reliabios.terms names the directory of extra term lists)
   done
-  python3 -I tools/readme_versions.py --check || fail=1
+  run "tools/readme_versions.py --check" python3 -I tools/readme_versions.py --check
   step "versions: every BIOS's version, versions.lock and CHANGELOG agree with the prebuilt bytes"
-  python3 -I tools/release/release.py versions check || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover tools || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s neogeo/sfix -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s a5200/boot -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s a7800/boot -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s neogeo/sm1 -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s neogeo/zoom -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s coleco -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s intv -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s lynx -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s saturn -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s ps1 -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s fds -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s testcarts/fds -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s branding/options/src -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s branding/src -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s branding/jingles/src -p 'test_[es]*.py' || fail=1   # test_render.py wants numpy
+  run "release.py versions check" python3 -I tools/release/release.py versions check
+  run "ps1 font download (ps1/fetch_font.py)" ps1_font
+  # Independent suites, four at once (tools/suites/suites.py): the longest start first; branding/jingles' test_render.py wants numpy.
+  run "unit test suites" python3 -I tools/suites/suites.py --jobs 4 \
+    'tools:test*.py' fds ps1 neogeo/sfix saturn coleco intv neogeo/sm1 a7800/boot lynx a5200/boot neogeo/zoom testcarts/fds \
+    branding/options/src branding/src 'branding/jingles/src:test_[es]*.py'
 fi
 [ "$fail" = 0 ] && echo "check: ok" || { echo "check: FAILED" >&2; exit 1; }

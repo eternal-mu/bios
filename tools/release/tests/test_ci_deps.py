@@ -85,6 +85,17 @@ class CiDepsTest(unittest.TestCase):
             self.assertIsNotNone(found, part)
             self.assertLess(found.start(), run, part)
 
+    def test_the_tests_job_builds_the_emulator_cores_its_tests_boot(self):
+        # a test whose pinned core is not built is skipped, not failed: the runner builds the cores, with the libraries the Saturn's second one draws with
+        text = jobs("ci.yml")["tests"]
+        run = text.index("./check.sh --tests-only")
+        for part in (r"uses: actions/cache@\w+[^\n]*\n        with:\n          path: ~/\.cache/reliabios/emu\n",
+                     r"apt-get install [^\n]*\blibgl-dev libegl1 libgl1-mesa-dri\b",
+                     r"run: for b in a5200 a7800 ps1 saturn; do python3 -I tools/emuboot/emuboot\.py fetch \"\$b\" \|\| exit 1; done\n"):
+            found = re.search(part, text)
+            self.assertIsNotNone(found, part)
+            self.assertLess(found.start(), run, part)
+
     def test_a_mipsel_toolchain_without_gcc_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             for tool in ("as", "ld", "objcopy", "nm"):
