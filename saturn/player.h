@@ -2,7 +2,6 @@
 /* The audio CD player: the drive plays, the SCSP's CD input carries it to the output, and our own page shows the
  * track and the time. The sound CPU stays held. */
 
-#define SCSP_SLOT(n, off) R16(0x25B00000 + (n) * 0x20 + (off))
 #define SLOT_SEND 0x16                  /* direct and effect send levels and pans */
 #define CD_LEFT_SLOT 16
 #define CD_RIGHT_SLOT 17

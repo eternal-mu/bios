@@ -31,7 +31,7 @@ class BootTest(emutest.Emulated):
             return m.shot
 
         width, height, pixels = self.session(drive)
-        greens = sum(1 for i in range(0, len(pixels), 4) if pixels[i + 1] > 100 and pixels[i + 2] < 80)
+        greens = sum(1 for i in range(0, len(pixels), 4) if pixels[i + 1] > 100 and min(pixels[i], pixels[i + 2]) < 80)   # Yaba swaps red and blue
         self.assertGreater(greens, 20)
 
     def test_both_work_rams_are_cleared_before_the_program(self):
@@ -56,8 +56,7 @@ class BootTest(emutest.Emulated):
             "wrong hardware identifier": self.variant(0, b"SEGA SEGAXATURN "),
             "another area only": self.variant(0x40, b"J         "),
             "retired letters only": self.variant(0x40, b"KBAL      "),
-            "IP size too small": self.variant(0xE0, struct.pack(">I", 0x800)),
-            "stack out of range": self.variant(0xE8, struct.pack(">I", 0x06000100)),
+            "no area named at all": self.variant(0x40, b"X#        "),
             "no area code group": self.variant(0xE00, bytes(0x100)),
         }
         for name, disc in cases.items():       # the runner's console is North American (area letter U)
@@ -65,6 +64,65 @@ class BootTest(emutest.Emulated):
                 if name == "another area only" and cores.CORES[self.core].area_follows_disc:
                     self.not_judged(cores.NO_OTHER_AREA)
                 self.assertEqual(self.stage(disc), 0)
+
+    def header(self, **words):
+        """The test disc with header words replaced: stack_m, stack_s, ip_size, first."""
+        img = bytearray(self.disc)
+        for name, value in words.items():
+            struct.pack_into(">I", img, {"ip_size": 0xE0, "stack_m": 0xE8, "stack_s": 0xEC, "first": 0xF0}[name], value)
+        return bytes(img)
+
+    def test_a_master_stack_outside_the_documented_range_is_given_to_the_program(self):
+        at = L.RES + L.O_ENTRY + 4 * L.ENTRY_NAMES.index("r15")
+        for sp in (0x06001E00, 0x0600AFFC, 0x00300000, 0x26002000):
+            with self.subTest(hex(sp)):
+                def drive(m):
+                    m.run(400)
+                    return m.u32(L.RES + L.O_STAGE), m.u32(at)
+
+                self.assertEqual(self.session(drive, self.write_disc(self.header(stack_m=sp))), (L.STAGE_READY, sp))
+
+    def test_a_slave_stack_below_the_documented_range_is_given_to_the_slave(self):
+        disc = bytearray(self.program(["probe_calls.S"]))
+        struct.pack_into(">I", disc, 0xEC, 0x06001E00)
+        words = self.run_disc(bytes(disc), peek=(0x060A0000, 16))
+        _, mark, _, sp = struct.unpack(">4I", words)
+        self.assertEqual((mark, sp), (0x5A5A5A5A, 0x06001E00))
+
+    def test_a_stack_that_cannot_work_is_refused(self):
+        for name in ("stack_m", "stack_s"):
+            for sp in (0x06001E02, 0x05F00000, 0x06000000, 0x06100004, 0x00200000, 0x00400000):
+                with self.subTest("%s %#x" % (name, sp)):
+                    self.assertEqual(self.stage(self.header(**{name: sp})), 0)
+
+    def test_an_area_byte_of_no_area_is_ignored(self):
+        self.assertEqual(self.stage(self.variant(0x40, b"U X#      ")), L.STAGE_READY)
+
+    def test_an_ip_size_outside_the_documented_range_starts(self):
+        for size in (0, 0x800, 0x1102):
+            with self.subTest(hex(size)):
+                self.assertEqual(self.stage(self.header(ip_size=size)), L.STAGE_READY)
+        for size in (0x9000, 0xFFFFFFFF):      # no first file: nothing has to fit above the initial program
+            with self.subTest(hex(size)):
+                self.assertEqual(self.stage(self.header(ip_size=size, first=0)), L.STAGE_ENTRY)
+
+    def test_a_first_file_that_would_overwrite_what_is_running_is_refused(self):
+        cases = {"system area": dict(first=0x06001000), "initial program": dict(first=0x06003000),
+                 "entry of a short initial program": dict(ip_size=0x800, first=0x06002800),
+                 "initial program past the system area": dict(ip_size=0xFFFFFFFF, first=0x06009000),
+                 "above work RAM": dict(first=0x06100000), "between the work RAMs": dict(first=0x00300000),
+                 "too long for the low work RAM": dict(first=0x002F0000)}
+        for name, words in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.stage(self.header(**words)), 0)
+
+    def test_a_first_file_address_in_low_work_ram_is_loaded_there(self):
+        def drive(m):
+            m.run(400)
+            return m.u32(L.RES + L.O_STAGE), m.read(0x00200000, 64)
+
+        first_file = self.disc[21 * 2048:21 * 2048 + 64]
+        self.assertEqual(self.session(drive, self.write_disc(self.header(first=0x00200000))), (L.STAGE_ENTRY, first_file))
 
     def test_reserved_header_bytes_are_ignored(self):
         for offset, data in ((0xD0, b"\1" * 16), (0xE4, b"\x06\x00\x20\x00"), (0xF8, b"\1" * 8)):

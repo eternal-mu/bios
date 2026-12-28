@@ -67,6 +67,8 @@ typedef unsigned char u8;
 #define TVSTAT_VBLANK 0x0008
 #define SCSP_MVOL R16(0x25B00400)          /* bits 3-0 volume, bit 9 MEM4MB */
 #define SCSP_MEM4MB 0x0200                 /* 4 Mbit sound RAM: the manual says always set it here */
+#define SCSP_SLOT(n, off) R16(0x25B00000 + (n) * 0x20 + (off))
+#define SOUND_RAM 0x25A00000
 
 /* SH7604 on-chip */
 #define FRT_TIER R8(0xFFFFFE10)
@@ -121,6 +123,7 @@ typedef unsigned char u8;
 #define SEMAPHORES 0x06000B00      /* 256 bytes */
 #define HEADER_COPY 0x06000C00     /* the disc header's first 256 bytes, for the program */
 #define ANIM_STATE 0x06000D00      /* the boot animation: frame, word step, running, last V-blank flag */
+#define JINGLE_STATE 0x06000D20    /* the boot sound (jingle.h): zero whenever it is not playing */
 #define CD_TOC 0x06001000          /* the disc's table of contents, 408 bytes: the player reads it */
 #define SYSTEM_END 0x06002000
 #define LOW_RAM 0x00200000

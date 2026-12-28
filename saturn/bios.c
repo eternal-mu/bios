@@ -33,6 +33,8 @@ static void cache_purge(void)
 
 #include "video.h"
 
+#include "jingle.h"
+
 /* ---- SMPC ------------------------------------------------------------------------------------------------------------------------------ */
 static int smpc_idle(void)
 {
@@ -99,7 +101,7 @@ static void hardware_init(void)
     VDP1_EWDR = 0;
     VDP1_EWLR = 0;
     VDP1_EWRR = 0;
-    SCSP_MVOL = SCSP_MEM4MB;        /* volume 0 */
+    SCSP_MVOL = SCSP_MEM4MB | jingle_volume();      /* volume 0 unless the boot sound is playing */
     SCU_ASR0 = SCU_ASR_VALUE;
     SCU_ASR1 = SCU_ASR_VALUE;
     SCU_AREF = 0x1F;
@@ -120,33 +122,49 @@ struct anim {
 };
 #define ANIM ((volatile struct anim *)ANIM_STATE)
 
-/* 1 once per frame, at the start of V-blank; a running boot animation advances then. The disc is read between these calls. */
-static int poll_frame(void)
+/* 1 at the start of V-blank, once a frame. */
+static int vblank_edge(void)
 {
     u32 v = VDP2_TVSTAT & TVSTAT_VBLANK, edge = v && !ANIM->vblank;
     ANIM->vblank = v;
+    return edge;
+}
+
+/* 1 once per frame, at the start of V-blank; a running boot animation advances then. The disc is read between these calls. */
+static int poll_frame(void)
+{
+    u32 edge = vblank_edge();
     if (edge && ANIM->running) {
         int pal = VDP2_TVSTAT & TVSTAT_PAL;
         u32 f = ANIM->frame, frames = pal ? ANIM_FRAMES_PAL : ANIM_FRAMES_NTSC;
         if (f < frames) {
-            const u8 *widths = pal ? bar_w_pal : bar_w_ntsc;
-            const signed char *steps = pal ? word_step_pal : word_step_ntsc;
-            anim_frame(widths + f * BARS, steps[f], ANIM->step);
-            ANIM->step = steps[f];
+            anim_frames(pal, f, f + 1);
+            ANIM->step = (pal ? word_step_pal : word_step_ntsc)[f];
         }
         ANIM->frame = f + 1;
+        jingle_tick(f, frames + (pal ? HOLD_FRAMES_PAL : HOLD_FRAMES_NTSC));
     }
     return edge;
 }
 
-/* The animation's frame 0 is the empty screen; its first picture is drawn as the display comes on. */
+/* The animation's frame 0 is the empty ground. The ground takes most of a frame to copy, so the frames that pass while it goes up are counted
+ * and what they changed is drawn on top of it afterwards: the animation keeps its time. */
 static void animation_start(void)
 {
-    anim_frame((VDP2_TVSTAT & TVSTAT_PAL ? bar_w_pal : bar_w_ntsc) + BARS, -1, -1);
+    int pal = VDP2_TVSTAT & TVSTAT_PAL;
+    u32 row;
     ANIM->frame = 2;
     ANIM->step = -1;
     ANIM->vblank = 1;
+    ANIM->running = 0;
+    for (row = 0; row < art_rects[art_finished[0]][3]; row += 8) {
+        blit_rows(art_finished[0], row, row + 8);
+        if (vblank_edge())
+            ANIM->frame++;
+    }
+    anim_frames(pal, 0, ANIM->frame);
     ANIM->running = 1;
+    jingle_start();
 }
 
 /* The rest of the animation and the hold after it, less whatever the disc read already took. */
@@ -157,6 +175,7 @@ static void animation_finish(void)
     while (ANIM->frame < end)
         poll_frame();
     ANIM->running = 0;
+    jingle_end();
 }
 
 #include "screen.h"
@@ -218,6 +237,7 @@ __attribute__((used)) static void bios_main(u32 warm)
     smpc_now(SMPC_RESDISA);
     if (warm) {
         others_stop();
+        jingle_end();               /* a reset pressed while it played: put the sound memory back first */
         clear_system_area();
     }
     install_system_area();

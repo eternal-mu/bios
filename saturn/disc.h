@@ -25,28 +25,48 @@ static int has_identifier(const u8 *h)
     return 1;
 }
 
-static int stack_ok(u32 sp, u32 low)
+/* Any word-aligned address a push from lands in work RAM, through the cache or past it. The format asks for narrower ranges; a disc that
+ * ignores them still runs. */
+static int stack_ok(u32 sp)
 {
-    return sp == 0 || (sp % 4 == 0 && sp >= low && sp <= WORK_END);
+    u32 a = sp & ~UNCACHED;
+    return sp == 0 || (sp % 4 == 0 && ((a > LOW_RAM && a <= LOW_END) || (a > VEC_MASTER && a <= WORK_END)));
 }
 
-/* The header rules of the disc format: a header that breaks one is not a Saturn disc. The reserved bytes are not checked. */
+static int lists_area(const u8 *h, char letter)
+{
+    u32 i;
+    for (i = 0x40; i < 0x4A; i++)
+        if (letter && h[i] == (u8)letter)
+            return 1;
+    return 0;
+}
+
+static int names_an_area(const u8 *h)
+{
+    const char *p;
+    for (p = "JTUEKBAL"; *p; p++)           /* the four areas and the retired letters */
+        if (lists_area(h, *p))
+            return 1;
+    return 0;
+}
+
+/* The first file is written where the header says: anywhere in the low work RAM, or in the high one above the initial program, whose declared
+ * size counts between the format's least and what was loaded. Elsewhere it would overwrite what is running. */
+static int first_file_ok(u32 first, u32 ip)
+{
+    if (ip < 0x1000)
+        ip = 0x1000;
+    if (ip > SYSTEM_AREA_SECTORS * SECTOR)
+        ip = SYSTEM_AREA_SECTORS * SECTOR;
+    return first == 0 || (first >= LOW_RAM && first < LOW_END) || (first >= IP_ADDR + ip && first < WORK_END);
+}
+
+/* A header naming no area, with a stack that cannot work or a first file that cannot be loaded is damaged. The format's other rules are not
+ * held against a disc, nor are the reserved bytes. */
 static int header_ok(const u8 *h)
 {
-    u32 i, ip = be32(h + 0xE0), first = be32(h + 0xF0);
-    static const char letters[] = " JTUEKBAL";      /* the four areas, the retired letters, padding */
-    for (i = 0x40; i < 0x4A; i++) {
-        const char *p = letters;
-        while (*p && h[i] != (u8)*p)
-            p++;
-        if (!*p)
-            return 0;
-    }
-    if (ip < 0x1000 || ip > 0x8000 || (ip & 3))
-        return 0;
-    if (!stack_ok(be32(h + 0xE8), 0x0600B000) || !stack_ok(be32(h + 0xEC), 0x0600A200))
-        return 0;
-    return first == 0 || (first >= IP_ADDR + ip && first < WORK_END);
+    return names_an_area(h) && stack_ok(be32(h + 0xE8)) && stack_ok(be32(h + 0xEC)) && first_file_ok(be32(h + 0xF0), be32(h + 0xE0));
 }
 
 /* The console's area letter from the SMPC's area code, 0 for a code with none. */
@@ -59,15 +79,6 @@ static char area_letter(u32 code)
     case 0xC: return 'E';
     default: return 0;
     }
-}
-
-static int lists_area(const u8 *h, char letter)
-{
-    u32 i;
-    for (i = 0x40; i < 0x4A; i++)
-        if (letter && h[i] == (u8)letter)
-            return 1;
-    return 0;
 }
 
 static int has_area_group(const u8 *h)
@@ -149,7 +160,7 @@ static int disc_boot(u32 area_code, struct boot *b)
     sp = be32(h + 0xE8);
     stack_s = be32(h + 0xEC);
     first = be32(h + 0xF0);          /* all 16 sectors are loaded, which holds the largest IP */
-    if (first && !cd_load_first_file(first, WORK_END - first))
+    if (first && !cd_load_first_file(first, (first < LOW_END ? LOW_END : WORK_END) - first))
         return DISC_UNREADABLE;
     cd_leave();
     for (i = 0; i < 256; i += 4)

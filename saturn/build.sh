@@ -14,6 +14,7 @@ tmp="$(mktemp -d)"
 trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
 cc="$("$root/build/toolchains.sh" sh --cc)"
 python3 -I "$here/gen_boot.py" "$tmp/boot_data.h"
+python3 -I "$root/branding/jingles/src/export.py" saturn "$tmp/jingle_data.h"
 (cd "$here" && "$cc" -m4-nofpu -mb -Os -ffreestanding -fno-builtin -fno-pic -fno-ident -fno-asynchronous-unwind-tables -fno-stack-protector \
     -fno-jump-tables -fno-tree-loop-distribute-patterns -Wall -Werror -I"$tmp" -S bios.c -o "$tmp/bios_c.s")
 make -s -f "$root/build/sh.mk" PREFIX="$pre" NAME=saturn SRC="$here/bios.S" LDS="$here/bios.ld" OUT="$tmp" INC="$tmp"

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Open Sega Saturn BIOS
 
-An MPL-2.0-licensed replacement for the 512 KiB Sega Saturn BIOS. It starts discs, has its own boot screen, and has its own screen for when there is no disc.
+An MPL-2.0-licensed replacement for the 512 KiB Sega Saturn BIOS. It starts discs, has its own boot screen with the reliaBIOS jingle, and has its own screen for when there is no disc.
 
 ## Use it
 
@@ -17,7 +17,8 @@ The three files are the same bytes. In Yaba Sanshiro, turn the core's own stand-
 
 ## What works
 
-- Starting a disc, with a boot screen of about 1.5 seconds.
+- Starting a disc, with a boot screen of about 1.5 seconds and the reliaBIOS jingle. The sound leaves the sound chip and sound memory as it found them.
+- Homebrew discs whose header departs from the format's advice in ways that do not stop them from starting.
 - The system calls programs make: interrupts, the second CPU, semaphores, the clock change and backup memory.
 - A screen for when there is no disc, and for programs that ask to return to it. Start starts the disc in the drive, A opens the settings, C opens the saved data.
 - Settings: date, time, language and audio output.
@@ -51,6 +52,7 @@ You need the SH cross binutils and GCC 13 (on Debian or Ubuntu `binutils-sh4-lin
 | `bios.S`, `bios.c` and the `.h` files | the image: reset, vectors and the interrupt routine in assembly, the rest in C (compiled with `-m4-nofpu` and assembled for the SH-2, so an instruction the console lacks fails the build; no `.data` or `.bss`) |
 | `bios.ld`, `pins.toml`, `bios.toml`, `build.sh` | one SH-2 link, one image, the fixed addresses, the manifest inputs |
 | `gen_boot.py` | the boot picture's data, generated from `branding/` at build time |
+| `jingle.h` | the boot sound's player; its data comes from `branding/jingles/` at build time |
 | `test_*.py`, `tests/`, `emutest.py`, `screentext.py` | tests of the built image on both cores, and of the backup library and the sector read on the host |
 
 The test discs are in `testcarts/saturn/`, their runner in `tools/saturnrun/`.

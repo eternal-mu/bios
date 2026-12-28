@@ -3,21 +3,39 @@
 # fails when the bytes change and the version does not, or the version changes and the bytes do not. Do not edit by hand:
 # bump [bios] version in bios.toml, rebuild, then run `python3 tools/release/release.py versions update`.
 
+[a5200]
+version = "1.0.7"
+
 [a5200.sha256]
 "5200.bin" = "0c76fd0991ce3c9e7f8b767bed7ca95b49090db7ca49e1ad8171df651921f64f"
+
+[a7800]
+version = "0.1.8"
 
 [a7800.sha256]
 "a7800-ntsc.bin" = "909194c8553da7a3ac7653b52cf3556aacdc22a622bd4d7a432916390b12e68e"
 "a7800-pal.bin" = "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef"
 
+[coleco]
+version = "1.0.8"
+
 [coleco.sha256]
 "colecovision.bin" = "b4701d8580779fa1c1bb4d0b4307bce0c04c58c238a5c780b0ab40524ca7382a"
+
+[fds]
+version = "0.4.7"
 
 [fds.sha256]
 "disksys.bin" = "600fc2b91386d9fdb5211b2b3cfa35add92d35f0d1b3a02e3da1ac7961dde243"
 
+[lynx]
+version = "1.0.2"
+
 [lynx.sha256]
 "lynxboot.bin" = "773e8ab0b9290bec8492e546d9804e2f8dffd55b93cd0d9b068dc64e5db51983"
+
+[neogeo]
+version = "1.0.14"
 
 [neogeo.sha256]
 "aes-as.bin" = "7420cc78cbcf5dffcfeabd47a58e1a2af369125947e3749d3eae8394fe87ffaa"
@@ -31,13 +49,22 @@
 "sfix.bin" = "3c09a2014ba5f7cdc4b243f82ac73a7ebb6c5a41116ce9f8d8e691bf285781df"
 "sm1.bin" = "d516f158a2a4317fc0c1ef745ccb61b3372c3199dc29205aed8dab0633678f1b"
 
+[odyssey2]
+version = "1.0.1"
+
 [odyssey2.sha256]
 "o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"
+
+[ps1]
+version = "1.1.2"
 
 [ps1.sha256]
 "ps1.bin" = "6852151c487d11fa0f7a65c98038fce41f85f1dee1061ead54fc2baad872f81b"
 
+[saturn]
+version = "1.1.0"
+
 [saturn.sha256]
-"saturn-jp.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
-"saturn-yaba.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
-"saturn.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
+"saturn-jp.bin" = "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68"
+"saturn-yaba.bin" = "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68"
+"saturn.bin" = "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68"

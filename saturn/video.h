@@ -1,15 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The boot picture and the screen's text: VDP2 NBG0 as a 512x256, 16-colour bitmap over the back screen, 320x224 shown.
- * Colour indexes: 0 clear (back screen), 1 the mark, 2 the wordmark, 3 text, 4 accent. */
+ * Colour indexes: 0 clear (back screen), 3 text, 4 accent; the rest of the 16 hold the boot picture, which gen_boot.py bakes from branding/ as
+ * rectangles of this bitmap. */
 
-#define INK_MARK 1
-#define INK_WORD 2
 #define INK_TEXT 3
 #define INK_ACCENT 4
 
-#define MARK_X 128
-#define MARK_Y 48
-#define WORD_Y 118
 #define BACK_COLOUR_AT 0x1FFFE
 
 /* The waits below poll the frame, so a running boot animation goes on through them. */
@@ -53,6 +49,24 @@ static void fill(u32 x, u32 y, u32 w, u32 h, u32 ink)
             pixel(x + i, y + j, ink);
 }
 
+/* Copies rows of one rectangle of the picture, {x, y, width, height, first word}: x and width are multiples of 4 dots, so whole words. */
+static void blit_rows(u32 id, u32 row, u32 end)
+{
+    const unsigned int *r = art_rects[id];
+    const u16 *from = art_pixels + r[4] + row * (r[2] >> 2);
+    u32 i;
+    for (; row < end && row < r[3]; row++) {
+        volatile u16 *to = (volatile u16 *)(VDP2_VRAM + (r[1] + row) * 256 + (r[0] >> 1));
+        for (i = 0; i < r[2] >> 2; i++)
+            *to++ = *from++;
+    }
+}
+
+static void blit(u32 id)
+{
+    blit_rows(id, 0, art_rects[id][3]);
+}
+
 static void video_init(void)
 {
     u32 i;
@@ -92,51 +106,28 @@ static void video_init(void)
     R16(VDP2_VRAM + BACK_COLOUR_AT) = COL_BACK;
     VDP2(0xAC) = (BACK_COLOUR_AT >> 17) & 7;           /* BKTAU, single colour */
     VDP2(0xAE) = (BACK_COLOUR_AT >> 1) & 0xFFFF;
-    R16(VDP2_CRAM + 0) = COL_BACK;
-    R16(VDP2_CRAM + 2 * INK_MARK) = COL_MARK;
-    R16(VDP2_CRAM + 2 * INK_WORD) = COL_TEXT;
-    R16(VDP2_CRAM + 2 * INK_TEXT) = COL_TEXT;
-    R16(VDP2_CRAM + 2 * INK_ACCENT) = COL_ACCENT;
+    for (i = 0; i < 16; i++)
+        R16(VDP2_CRAM + 2 * i) = art_palette[i];
     VDP2(0x20) = 0x0001;                               /* BGON: NBG0, colour 0 clear */
     for (i = 0; i < 0x200000 && !(VDP2_TVSTAT & TVSTAT_VBLANK); i++) {}   /* the display bit goes on in V-blank */
     VDP2(0x00) = 0x8000;                               /* display on, 320x224 non-interlace */
 }
 
-static void draw_word(u32 y)
+/* The rectangles that change in the startup's frames `from` to `to` - 1. */
+static void anim_frames(int pal, u32 from, u32 to)
 {
-    u32 r, i, x0 = (320 - WORD_W * 2) / 2;
-    for (r = 0; r < WORD_H; r++) {
-        const u32 *next = &word_bits[3 * r];
-        u32 bits = 0;
-        for (i = 0; i < WORD_W; i++) {
-            if (!(i & 31))
-                bits = *next++;
-            if (bits & 0x80000000u)
-                fill(x0 + i * 2, y + r * 2, 2, 2, INK_WORD);
-            bits <<= 1;
-        }
-    }
-}
-
-/* One frame of the Grow animation: bars to their width, then the wordmark in four steps of colour, rising one font pixel a step. */
-static void anim_frame(const u8 *widths, int step, int prev_step)
-{
+    const u16 *upto = pal ? art_upto_pal : art_upto_ntsc, *draw = pal ? art_draw_pal : art_draw_ntsc;
     u32 i;
-    for (i = 0; i < BARS; i++)
-        if (widths[i])
-            fill(MARK_X + bar_rect[4 * i], MARK_Y + bar_rect[4 * i + 1], widths[i], bar_rect[4 * i + 3], INK_MARK);
-    if (step >= 0 && step != prev_step) {
-        if (prev_step >= 0)
-            fill(0, WORD_Y + (3 - prev_step) * 2, 320, WORD_H * 2, 0);
-        R16(VDP2_CRAM + 2 * INK_WORD) = col_word_step[step];
-        draw_word(WORD_Y + (3 - step) * 2);
-    }
+    for (i = upto[from]; i < upto[to]; i++)
+        blit(draw[i]);
 }
 
-/* The finished picture at once. */
+/* The finished picture at once: the ground, then the bars and the word on it. */
 static void draw_finished(void)
 {
-    anim_frame(&bar_w_ntsc[(ANIM_FRAMES_NTSC - 1) * BARS], 3, -1);
+    u32 i;
+    for (i = 0; i < ART_FINISHED; i++)
+        blit(art_finished[i]);
 }
 
 static void text(u32 y, const char *s, u32 ink)

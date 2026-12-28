@@ -31,6 +31,12 @@ class ScreenTest(emutest.Emulated):
         cue = self.write_disc(self.variant(0, b"SEGA SEGAXATURN "))
         self.assertEqual(self.lines(cue, MESSAGE), ["This disc cannot be played"])
 
+    def test_n2_a_damaged_header(self):
+        for name, offset, data in (("no area named", 0x40, b"X#        "), ("stack not in work RAM", 0xE8, b"\x05\xF0\0\0")):
+            with self.subTest(name):
+                cue = self.write_disc(self.variant(offset, data))
+                self.assertEqual(self.lines(cue, MESSAGE), ["This disc cannot be played"])
+
     def test_n2_a_disc_of_another_region(self):
         if cores.CORES[self.core].area_follows_disc:
             self.not_judged(cores.NO_OTHER_AREA)

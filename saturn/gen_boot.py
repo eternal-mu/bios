@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Generates boot_data.h for the Saturn BIOS: the font, the wordmark, the mark's bars per frame and palette P2.
+"""Generates boot_data.h for the Saturn BIOS: the font, palette P2 and the modern startup as rectangles of the 4 bit per dot bitmap.
 
   gen_boot.py OUT.h    (saturn/build.sh writes it into the build's temp dir; it is never committed)
 
-Everything is read from the brand source at build time (AGENTS.md, "Boot visuals come from branding/"): glyphs, wordmark, bars and the Grow timing
-from branding/options/src/brand_core.py, palette P2 from make_options.py (read by regex, so its imaging imports are not needed).
+Everything is read from the brand source at build time (CONTRIBUTING.md, "Boot visuals come from branding/"): the startup's picture from
+branding/options/src/modern_boot.py, glyphs and the Grow timing from brand_core.py, palette P2 from make_options.py (read by regex, so its
+imaging imports are not needed).
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import sys
@@ -18,8 +20,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRAND = os.path.join(ROOT, "branding", "options", "src")
 sys.path.insert(0, BRAND)
 import brand_core as bc  # noqa: E402
+import modern_boot as mb  # noqa: E402
 
-HOLD_SECONDS = Fraction(1, 2)   # the finished picture, then the disc check (AGENTS.md, "Boot length")
+HOLD_SECONDS = Fraction(1, 2)   # the finished picture, then the disc check (CONTRIBUTING.md, "Boot length")
+WIDTH, HEIGHT = 320, 224
+LIGHT_END = 156                 # the centre light ends here, above the screen's text at 160: from here down the ground is the back colour,
+                                # which is what text() and fill() write around themselves
+# the bitmap's 16 colours are modern_boot's sixteen; the screen text uses its BACK, TEXT and ACCENT
+BACK, TEXT, ACCENT = mb.BACK, mb.TEXT, mb.ACCENT
 
 
 def palette_p2():
@@ -38,22 +46,61 @@ def rgb555(colour) -> int:
     return 0x8000 | (b >> 3) << 10 | (g >> 3) << 5 | (r >> 3)
 
 
-def mix(fg: str, bg: str, level: int, levels: int = 4):
-    f, b = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (fg, bg))
-    return tuple(round(y + (x - y) * level / levels) for x, y in zip(f, b))
+class SaturnLook(mb.Look):
+    """The modern startup at 320 x 224, its centre light cut short below the mark so that it ends above the text."""
+
+    def __init__(self):
+        super().__init__(WIDTH, HEIGHT)
+
+    def ground(self, x, y):
+        cx, cy, r = mb.CENTRE
+        dx, dy = (x + 0.5) / WIDTH - cx, (y + 0.5) / HEIGHT - cy
+        d = math.hypot(dx / r, dy / (r if dy < 0 else LIGHT_END / HEIGHT - cy))
+        return mb._mix(self.colours["centre"], self.colours["ground"], min(1.0, d))
 
 
-def animation(fps: int):
-    """(frames, bar widths per frame, word step per frame); the last frame is the finished picture."""
-    last = bc.beat_frame(Fraction(str(bc.WORD_T)) + 3 * Fraction(str(bc.WORD_STEP)), fps)
-    widths = [[bc.bar_width(i, r[2], f / fps) for i, r in enumerate(bc.RECTS)] for f in range(last + 1)]
-    steps = [bc.word_step_frame(f, fps) for f in range(last + 1)]
-    return last + 1, widths, steps
+LOOK = SaturnLook()
+
+
+def colours() -> list:
+    """The 16 colours as 8 bits a channel; the colour RAM keeps the top 5."""
+    table = list(mb.Sixteen(LOOK).table)
+    table[ACCENT] = tuple(int(palette_p2()["accent"][i:i + 2], 16) for i in (1, 3, 5))
+    return table
+
+
+def final_widths() -> tuple:
+    return tuple(r[2] for r in bc.RECTS)
+
+
+def target() -> list:
+    """Rows of colour indexes of the finished picture."""
+    paint = mb.Sixteen(LOOK)
+    picture = paint(final_widths(), 3, (0, 0, WIDTH, LIGHT_END))
+    return [[picture.get((x, y), BACK) for x in range(WIDTH)] for y in range(HEIGHT)]
+
+
+def startup():
+    """(rectangles, their words, the finished picture's rectangle ids, {rate: (ids in order, how many before each frame)})."""
+    paint, patches, cache = mb.Sixteen(LOOK), mb.Patches(), {}
+    ground = patches.add((0, 0, WIDTH, LIGHT_END), paint((0, 0, 0, 0), -1, (0, 0, WIDTH, LIGHT_END)))
+    rates = {rate: mb.animate(LOOK, fps, paint, 4, patches, cache, int(HOLD_SECONDS * fps)) for fps, rate in ((60, "ntsc"), (50, "pal"))}
+    marks, word = mb.regions(LOOK, 4)
+    finished = [ground] + [patches.add(box, paint(final_widths(), -1, box)) for box in marks] + [patches.add(word, paint((0, 0, 0, 0), 3, word))]
+    words = [a << 12 | b << 8 | c << 4 | d for a, b, c, d in zip(*[iter(patches.pixels)] * 4)]
+    rects = [(x, y, w, h, at // 4) for x, y, w, h, at in patches.rects]
+    return rects, words, finished, rates
 
 
 def font_bytes():
     """8 bytes per printable ASCII character, bit 7 the left pixel."""
     return [sum(0x80 >> x for x, c in enumerate(row) if c == "X") for code in range(0x20, 0x7F) for row in bc.FONT[chr(code)]]
+
+
+def animation(fps: int):
+    """(frames, word step per frame); the last frame is the finished picture."""
+    frames = mb.states(fps)
+    return len(frames), [step for _, step in frames]
 
 
 def array(ctype: str, name: str, values) -> str:
@@ -62,25 +109,23 @@ def array(ctype: str, name: str, values) -> str:
 
 def header() -> str:
     pal = palette_p2()
-    word = bc.word_rows()
-    width = len(word[0])
-    if width > 96:
-        raise SystemExit("the wordmark is %d pixels, over the 96 bits a row holds" % width)
+    rects, words, finished, rates = startup()
+    cram = [rgb555(c) for c in colours()]
+    cram[BACK], cram[TEXT], cram[ACCENT] = rgb555(pal["dark"]), rgb555(pal["light"]), rgb555(pal["accent"])
     out = ["/* SPDX-License-Identifier: MPL-2.0 */", "/* Generated by saturn/gen_boot.py from branding/; do not edit. */",
            "#define FONT_FIRST 0x20", "#define FONT_LAST 0x7E", array("unsigned char", "font", font_bytes()),
-           "#define WORD_W %d" % width, "#define WORD_H %d" % len(word),
-           "/* each wordmark row as three words, bit 31 of the first the left pixel */",
-           array("unsigned int", "word_bits", [int((row.replace(".", "0").replace("X", "1") + "0" * 96)[k:k + 32], 2)
-                                               for row in word for k in (0, 32, 64)]),
-           "#define BARS %d" % len(bc.RECTS),
-           array("unsigned char", "bar_rect", [v for r in bc.RECTS for v in r]),
-           "#define COL_BACK 0x%04X" % rgb555(pal["dark"]), "#define COL_MARK 0x%04X" % rgb555(pal["primary"]),
-           "#define COL_TEXT 0x%04X" % rgb555(pal["light"]), "#define COL_ACCENT 0x%04X" % rgb555(pal["accent"]),
-           array("unsigned short", "col_word_step", [rgb555(mix(pal["light"], pal["dark"], k)) for k in range(1, 5)])]
+           "#define COL_BACK 0x%04X" % cram[BACK], "#define COL_TEXT 0x%04X" % cram[TEXT], "#define COL_ACCENT 0x%04X" % cram[ACCENT],
+           array("unsigned short", "art_palette", cram),
+           "/* {x, y, width, height, first word of art_pixels} */",
+           "static const unsigned int art_rects[%d][5] = { %s };" % (len(rects), ", ".join("{%d, %d, %d, %d, %d}" % r for r in rects)),
+           array("unsigned short", "art_pixels", words),
+           "#define ART_FINISHED %d" % len(finished), array("unsigned short", "art_finished", finished)]
     for fps, tag in ((60, "ntsc"), (50, "pal")):
-        n, widths, steps = animation(fps)
+        n, steps = animation(fps)
+        draws, upto = rates[tag]
         out += ["#define ANIM_FRAMES_%s %d" % (tag.upper(), n), "#define HOLD_FRAMES_%s %d" % (tag.upper(), int(HOLD_SECONDS * fps)),
-                array("unsigned char", "bar_w_" + tag, [w for row in widths for w in row]), array("signed char", "word_step_" + tag, steps)]
+                array("unsigned short", "art_draw_" + tag, draws), array("unsigned short", "art_upto_" + tag, upto),
+                array("signed char", "word_step_" + tag, steps)]
     return "\n".join(out) + "\n"
 
 

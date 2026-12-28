@@ -5,33 +5,33 @@
       "file": "saturn.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd",
+      "sha256": "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68",
       "size": 524288,
-      "sources_sha256": "8e267f71fef738ce9c6ad14241c499af6b5ad6157cab6bf7073253302c23dcfe",
+      "sources_sha256": "fdea6a4442c1f6d54a5f4dee4f5829f3b10b97dfe5d1fadb9c05f0f3903aded8",
       "system": "saturn"
     },
     {
       "file": "saturn-jp.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd",
+      "sha256": "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68",
       "size": 524288,
-      "sources_sha256": "8e267f71fef738ce9c6ad14241c499af6b5ad6157cab6bf7073253302c23dcfe",
+      "sources_sha256": "fdea6a4442c1f6d54a5f4dee4f5829f3b10b97dfe5d1fadb9c05f0f3903aded8",
       "system": "saturn"
     },
     {
       "file": "saturn-yaba.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd",
+      "sha256": "4bef14d72cb443d50e4086538cc61041f2507a0d71125bf744c5548891163c68",
       "size": 524288,
-      "sources_sha256": "8e267f71fef738ce9c6ad14241c499af6b5ad6157cab6bf7073253302c23dcfe",
+      "sources_sha256": "fdea6a4442c1f6d54a5f4dee4f5829f3b10b97dfe5d1fadb9c05f0f3903aded8",
       "system": "saturn"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "8e267f71fef738ce9c6ad14241c499af6b5ad6157cab6bf7073253302c23dcfe",
+  "sources_sha256": "fdea6a4442c1f6d54a5f4dee4f5829f3b10b97dfe5d1fadb9c05f0f3903aded8",
   "title": "Sega Saturn BIOS (512 KiB, two SH-2)",
-  "version": "1.0.2"
+  "version": "1.1.0"
 }

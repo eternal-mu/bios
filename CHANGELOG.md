@@ -7,6 +7,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 ### lynx 1.0.2
 - Games now start on more emulators
 
+### saturn 1.1.0
+- Homebrew discs a console starts are no longer refused
+
 ### intv 0.5.0
 - Game card pictures now load; the startup picture stays still
 
@@ -17,6 +20,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 - The startup now plays the reliaBIOS jingle
 
 ### neogeo 1.0.14
+- The startup now plays the reliaBIOS jingle
+
+### saturn 1.0.4
 - The startup now plays the reliaBIOS jingle
 
 ### ps1 1.1.2
@@ -35,6 +41,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 - Many more program calls answered; input is safe by default
 
 ### neogeo 1.0.13
+- Startup screen has the modern look: rounded bars, gradient, glow
+
+### saturn 1.0.3
 - Startup screen has the modern look: rounded bars, gradient, glow
 
 ### ps1 1.1.1

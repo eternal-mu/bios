@@ -17,7 +17,7 @@ def read_line(shot, y):
         i = ((top + row) * stride + left + x) * 4
         return pixels[i:i + 3]
 
-    back = at(0, 0)
+    back = at(0, y)      # the row's own edge: the startup's ground is lit at the top and flat where text goes
     rows = [[at(x, y + r) != back for x in range(WIDTH)] for r in range(8)]
     width = WIDTH
     for start in (0, 4):
