@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### a5200 1.0.7
+- Boot screen shows the whole name again, without stray characters
+
 ### ps1 1.1.0
 - PlayStation boot and no-disc screens now show on European machines
 

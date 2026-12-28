@@ -19,7 +19,7 @@ To contribute, see `CONTRIBUTING.md`.
 | BIOS | System | CPU | File name | Version | State |
 |---|---|---|---|---|---|
 | `neogeo/` | Neo Geo MVS and AES | 68000 | one per system and region | 1.0.12 | released |
-| `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.6 | released |
+| `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.7 | released |
 | `lynx/` | Atari Lynx | 65C02 | `lynxboot.img` | 1.0.1 | released |
 | `odyssey2/` | Odyssey² / Videopac G7000 | 8048 | `o2rom.bin` | 1.0.1 | released |
 | `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.6 | released |

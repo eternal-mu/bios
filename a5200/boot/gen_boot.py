@@ -341,8 +341,9 @@ def render():
     L += ["", '.segment "BARDATA"']
     L += bytes_lines("BCELLS", bytes(p[3] for p in params))
     L += bytes_lines("WTAB", bytes(v for i in sorted(set(table_owners())) for v in bar_table(i)[:table_len()]), per=table_len())
-    L += ["", '.segment "SMALLDATA"']
+    L += ["", '.segment "GAPDATA"']
     L += bytes_lines("PAL", bytes(shadows))
+    L += ["", '.segment "SMALLDATA"']
     L += bytes_lines("STEPF", bytes(WORD_STEP_FRAMES))
     L += ["", '.segment "BARDATA"']
     L += bytes_lines("LUM", bytes(ramp))

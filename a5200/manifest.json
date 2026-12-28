@@ -5,15 +5,15 @@
       "file": "5200.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "8e32d5925d52e06096a469eab5e4a402566df3f7c527723f80dfc8653cd9bb72",
+      "sha256": "0c76fd0991ce3c9e7f8b767bed7ca95b49090db7ca49e1ad8171df651921f64f",
       "size": 2048,
-      "sources_sha256": "ec4559ece6a4189ea00b212724f3d677afbe3d435f64784f087976a78080b7d7",
+      "sources_sha256": "930b220dc0e8e48ffa0d889e2dd7c07ea3d832af70668e601e561ae0d7081242",
       "system": "a5200"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "ec4559ece6a4189ea00b212724f3d677afbe3d435f64784f087976a78080b7d7",
+  "sources_sha256": "930b220dc0e8e48ffa0d889e2dd7c07ea3d832af70668e601e561ae0d7081242",
   "title": "Atari 5200 system BIOS (6502)",
-  "version": "1.0.6"
+  "version": "1.0.7"
 }

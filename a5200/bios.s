@@ -278,7 +278,7 @@ RESET:
         sta CLEAR_2,y
         iny
         bne @wipe
-        ldx #21                 ; the cart's title (20) and year digits (2)
+        ldx #19                 ; the cart's title
 @name:  lda CARTNAME,x
         sta TBUF,x
         dex
@@ -287,9 +287,9 @@ RESET:
         sta YBUF+8
         lda #$19
         sta YBUF+9
-        lda TBUF+20
+        lda CARTNAME+20         ; the cart's year digits, at $BFFC
         sta YBUF+10
-        lda TBUF+21
+        lda CARTNAME+21
         sta YBUF+11
         lda #<WORD_DEST         ; the word's rows, one window each
         sta PADDL0
@@ -307,7 +307,9 @@ RESET:
         clc
         adc #WORD_STRIDE
         sta PADDL0
-        cpx #WORD_BYTES*WORD_ROWS
+        bcc @same               ; the rows cross a page
+        inc PADDL0+1
+@same:  cpx #WORD_BYTES*WORD_ROWS
         bne @row
         lda #<anim              ; the animation runs as the deferred VBI
         sta VVBLKD

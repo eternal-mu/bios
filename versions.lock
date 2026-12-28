@@ -3,39 +3,21 @@
 # fails when the bytes change and the version does not, or the version changes and the bytes do not. Do not edit by hand:
 # bump [bios] version in bios.toml, rebuild, then run `python3 tools/release/release.py versions update`.
 
-[a5200]
-version = "1.0.6"
-
 [a5200.sha256]
-"5200.bin" = "8e32d5925d52e06096a469eab5e4a402566df3f7c527723f80dfc8653cd9bb72"
-
-[a7800]
-version = "0.1.7"
+"5200.bin" = "0c76fd0991ce3c9e7f8b767bed7ca95b49090db7ca49e1ad8171df651921f64f"
 
 [a7800.sha256]
 "a7800-ntsc.bin" = "29c0f22db62c6a287c805e0a4c8bc45313f4d9cb31655ef79f541a0b45da801e"
 "a7800-pal.bin" = "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef"
 
-[coleco]
-version = "1.0.6"
-
 [coleco.sha256]
 "colecovision.bin" = "0acf993e993ffb2571186069c9e7a4d0153349f0310a9ff7380799a6365432ca"
-
-[fds]
-version = "0.1.16"
 
 [fds.sha256]
 "disksys.bin" = "030fc59e741670756b25f62b58147127c94611ed3a481389cd0ca1b1784b8ea9"
 
-[lynx]
-version = "1.0.1"
-
 [lynx.sha256]
 "lynxboot.bin" = "6f927892a2c3e80c57d4a3b910d4542a5ebbfe6ed13a1df97eccaa05a605122d"
-
-[neogeo]
-version = "1.0.12"
 
 [neogeo.sha256]
 "aes-as.bin" = "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1"
@@ -49,20 +31,11 @@ version = "1.0.12"
 "sfix.bin" = "bbaecd91ccde96584f099f9bcc53a992676ac77a14c01d43eb83ebad24c4f9d6"
 "sm1.bin" = "73208a77b2a727764b72f0fa1204f13810ffeea61745327fa238f92efa3e56ee"
 
-[odyssey2]
-version = "1.0.1"
-
 [odyssey2.sha256]
 "o2rom.bin" = "6069859c04b8018d5e10ce207cd2f2b78f6cac4e611117da15021764623bd238"
 
-[ps1]
-version = "1.1.0"
-
 [ps1.sha256]
 "ps1.bin" = "7565427c5e12d313c02425824dcd748c71e15f3133e5dfd18c6b646494a83a5d"
-
-[saturn]
-version = "1.0.2"
 
 [saturn.sha256]
 "saturn-jp.bin" = "2f431f0166c38efcb479922126af7a67744ecf4a2260e402adfa4d5e821e05fd"
