@@ -94,6 +94,13 @@ class RenderTest(unittest.TestCase):
         for name in ("BOOT_FRAMES", "WordFrames", "MaskTab", "MsgTab", "PAL_GROUND", "GlyphTiles", "BarW0"):
             self.assertIn(name, out)
 
+    def test_the_attribute_table_holds_low_address_bytes(self):
+        lines = gen_boot.render().splitlines()
+        at = lines.index("AttrTab:")
+        values = [int(v.strip().lstrip("$"), 16) for v in lines[at + 1].split(".byte")[1].split(",")]
+        self.assertTrue(values)
+        self.assertTrue(all(v >= 0xC0 for v in values[0::2]), values)
+
     def test_two_renders_are_identical(self):
         self.assertEqual(gen_boot.render(), gen_boot.render())
 

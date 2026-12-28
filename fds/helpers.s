@@ -136,36 +136,116 @@ FetchDirectPtr:                         ; the pointer after the JSR of the calle
 
         .segment "ReadVRAMBuffer"
         .export ReadVRAMBuffer
-ReadVRAMBuffer:
-        jmp ReadVRAMBufferBody
+ReadVRAMBuffer:                         ; X = start, Y = structures: address (2 bytes, big-endian) then the byte read
+        lda PPUSTAT
+@l:     lda $0300,x
+        sta PPUADDR
+        inx
+        lda $0300,x
+        sta PPUADDR
+        lda PPUDATA
+        lda PPUDATA
+        inx
+        sta $0300,x
+        inx
+        dey
+        bne @l
+        rts
+        .assert .hibyte(ReadVRAMBuffer) = .hibyte(* - 1), lderror, "ReadVRAMBuffer must sit in one page"
 
         .segment "GetVRAMBufferByte"
         .export GetVRAMBufferByte
-GetVRAMBufferByte:
-        jmp GetVRAMBufferByteBody
+GetVRAMBufferByte:                      ; X = start, Y = entry (from 1), $00/$01 = address wanted: A = the byte, carry clear if it was read
+        txa
+        sec
+        sbc #$03                        ; three below X: the loop adds the entry number times three
+@l:     clc
+        adc #$03
+        dey
+        bne @l
+        tax
+        tay                             ; Y = the entry
+        clv
+        lda $0300,x
+        cmp $00
+        FarBne GvFirstDiffers
+        lda $0301,x
+        cmp $01
+        FarBne GvSecondDiffers
+        inx
+        inx
+        lda $0300,x
+        clc
+        rts
+GvEnd:
+        .assert GvEnd - GvFirstDiffers <= 128, lderror, "GetVRAMBufferByte: its misses must be within a branch"
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------
 ; Slots with a JMP to a body in HIGH
 ; ---------------------------------------------------------------------------------------------------------------------------------------
         .segment "MemFill"
         .export MemFill
-MemFill:
+MemFill:                                ; A = value, X = first page, Y = last page
         jmp MemFillBody
 
         .segment "CounterLogic"
         .export CounterLogic
-CounterLogic:
-        jmp CounterLogicBody
+CounterLogic:                           ; X = first counter, A = last counter that always counts, Y = last counter of the group that counts on the wrap (both above X)
+        stx $00
+        dec $00,x
+        bpl @n
+        lda #$09
+        sta $00,x
+        tya
+@n:     tax                             ; the last counter of the group
+@l:     lda $00,x
+        beq @z
+        dec $00,x
+@z:     dex
+        cpx $00
+        bne @l
+        rts                             ; X = the first counter, Z and C set, N clear
+        .assert .hibyte(CounterLogic) = .hibyte(* - 1), lderror, "CounterLogic must sit in one page"
 
         .segment "Pixel2NamConv"
         .export Pixel2NamConv
-Pixel2NamConv:
-        jmp Pixel2NamBody
+Pixel2NamConv:                          ; $02 = y, $03 = x: $00/$01 = the nametable address; A = $01, C = bit 2 of x
+        lda #$08                        ; two shifts make it $20, with the top bits of y below
+        sta $00
+        lda $02
+        asl
+        rol $00
+        asl
+        rol $00
+        and #$E0
+        sta $01
+        lda $03
+        lsr
+        lsr
+        lsr
+        ora $01
+        sta $01
+        rts
 
         .segment "Nam2PixelConv"
         .export Nam2PixelConv
-Nam2PixelConv:
-        jmp Nam2PixelBody
+Nam2PixelConv:                          ; $00/$01 = a nametable address: $02 = y, $03 = x; A = $02, C = bit 1 of $01
+        lda $01
+        asl
+        asl
+        asl
+        sta $03
+        lda $00
+        lsr                             ; carry = bit 0 of $00, bit 0 left = its bit 1
+        sta $02
+        lda $01
+        ror
+        lsr $02
+        ror                             ; both bits of $00 on top of $01 shifted down two
+        and #$F8
+        sta $02
+        CyclePad 6
+        rts
 
         .segment "ReadPads"
         .export ReadPads
@@ -197,20 +277,174 @@ VRAMStructWrite:
 WriteVRAMBuffer:
         jmp WriteVRAMBufferBody
 
+; $02/$03 address (low, high), $04 length (0 is 256), Y = the index of the first byte of the data at ($00). Every byte put moves the fill index up, and one that reaches the limit in $0300 ends the call:
+; $FF goes to the old fill index, which stays in $0301, and A = 1, C = 1, X = $0301. Else $0301 = the new index, A = $FF, Y = the offset of the last byte, the address
+; one row on (its high-byte add leaves C and V), $05 = 0 (the count) and $06 = 0.
+; A macro because it is assembled twice: PrepareVRAMStrings' rows use it as it is, PrepareVRAMString's copy costs `spin` cycles more a byte.
+.macro AddStringBody spin, pad1, pad2, lpad, dpad, row, lead
+; One string into the VRAM buffer: address, length, text, then the end byte. spin pads each text byte. A full buffer leaves by an exit of its own, padded by
+; pad1 (no room for the address's high byte), pad2 (its low byte), lpad (the length) or dpad (in the text, where the string's last byte costs one cycle less);
+; the first three step Y back to the last text byte taken. lead pads a string that has room for its first three bytes. row: the form
+; PrepareVRAMStrings uses, without the DEY and the LDA #$FF of a single string's return, and without the LDA #$01 its caller does.
+        .local cbyte, more, full1, full2, lfull, short, dfull, done
+        ldx $0301
+        inx
+        cpx $0300
+        bcs full1
+        lda $03
+        sta $0301,x                     ; X is one past it already
+        lda $02
+        sta $0302,x
+        inx
+        cpx $0300
+        bcs full2
+        lda $04
+        sta $0302,x
+        inx
+        cpx $0300
+        bcs lfull
+        PadA lead
+        lda $04
+        sta $05                         ; the bytes left: 0 is 256
+cbyte:  lda ($00),y
+        sta $0302,x
+        inx
+        cpx $0300
+        bcs dfull
+        iny
+        CyclePad spin                   ; A, N and Z are free here: the next instructions set them
+        dec $05
+        bne cbyte
+        .assert .hibyte(cbyte) = .hibyte(*), lderror, "PrepareVRAMString: the byte loop must sit in one page"
+        lda #$FF
+        sta $0302,x
+        stx $0301
+        .if .not row
+        dey                             ; the index of the last byte
+        .endif
+        lda $02
+        clc
+        adc #$20
+        sta $02
+        lda $03
+        adc #$00
+        sta $03
+        lda #$00
+        sta $06
+        .if row
+        CyclePad 3
+        .else
+        lda #$FF
+        .endif
+        rts
+full1:  PadN pad1
+short:  dey
+done:   ldx $0301
+        lda #$FF
+        sta $0302,x
+        .if .not row
+        lda #$01
+        .endif
+        rts
+dfull:  lda $05
+        cmp #$01
+        bne more                        ; taken in the middle of a string, not at its last byte: the one cycle between them
+more:   PadN dpad
+        sec
+        jmp done
+full2:  PadN pad2
+        jmp short
+lfull:  PadN lpad
+        jmp short
+.endmacro
+
         .segment "PrepareVRAMString"
         .export PrepareVRAMString
 PrepareVRAMString:
         jmp PrepareStringBody
+AddStringReady:                         ; behind $E8DB: the jump here is three of its cycles
+        ldy #$00
+        jmp AddStringSlow
+
+        .segment "PrepareVRAMStringZp"
+        .export PrepareVRAMStringZp
+PrepareVRAMStringZp:                    ; $00/$01 = the text, $02/$03 = the address (low, high), $04 = the length: PrepareVRAMString without its parameter fetch
+        jmp AddStringReady
 
         .segment "PrepareVRAMStrings"
         .export PrepareVRAMStrings
 PrepareVRAMStrings:
         jmp PrepareStringsBody
+        .res 110 - 3 - 26 - 11              ; to the 26 bytes under GetVRAMBufferByte
+GvFirstDiffers:                         ; the key goes into the entry: A = its second byte, N and Z from it, carry set
+        lda $00
+        sta $0300,x
+        iny
+        lda $01
+        sta $0301,x
+        sec
+        rts
+GvSecondDiffers:
+        inx
+        iny
+        lda $01
+        sta $0300,x
+        CyclePad 8
+        sec
+        rts
+        .assert .hibyte(GvFirstDiffers) = .hibyte(GetVRAMBufferByte), lderror, "GetVRAMBufferByte: its misses must share its page"
 
         .segment "ReadKeyboard"
         .export ReadKeyboard
 ReadKeyboard:
         jmp ReadKeyboardBody
+
+; The buffer at $0302 is a VRAM structure without fill, step 32 or calls; afterwards it is empty. 43 cycles, 40 a record, 15 a byte, 15 more for a record at $3Fxx.
+; The end sits right behind the loop's test, so that the end costs one branch less than a record; carry out says the last record's high byte was $3F or more.
+        .macro VramRun                  ; the rest of the address, then the record's bytes (a count of 0 is 256): X = 0 afterwards, Z set
+        iny
+        lda $0302,y
+        sta PPUADDR
+        iny
+        lda $0302,y
+        iny
+        tax
+:       lda $0302,y
+        sta PPUDATA
+        iny
+        dex
+        bne :-                          ; the pinned gap holds it in one page
+        .endmacro
+
+        .segment "ReadKeyboard"         ; the gap behind its entry
+WriteVRAMBufferBody:
+        lda ZP_PPUCTRL
+        and #$FB
+        sta ZP_PPUCTRL
+        sta PPUCTRL
+        ldx PPUSTAT
+        ldy #$00
+WvbNext:
+        lda $0302,y
+        bpl @rec
+        sta $0302
+        lda #$00
+        sta $0301
+        rts
+@rec:   sta PPUADDR
+        cmp #$3F
+        bne @plain
+        VramRun
+        lda #$3F                        ; the palette-mirror reset
+        sta PPUADDR
+        stx PPUADDR
+        stx PPUADDR
+        stx PPUADDR
+        jmp WvbNext
+@plain: VramRun
+        nop
+        jmp WvbNext
+        .assert .hibyte(WriteVRAMBufferBody) = .hibyte(* - 1), lderror, "WriteVRAMBuffer must sit in one page"
 
         .segment "LoadTileset"
         .export LoadTileset
@@ -246,104 +480,164 @@ TileHi: .hibytes TWr0-1, TWr0-1, TRd0-1, TRd0-1, TWr1-1, TWr1-1, TRd1-1, TRd1-1,
         .export UploadObject
 UploadObject:
         jmp UploadObjectBody
+; The free space up to ResetEntry holds what PrepareVRAMString and PrepareVRAMStrings cost in time, and VRAMStructWrite's body;
+; the bodies left in HIGH keep their size.
+AddStringSlow:                          ; PrepareVRAMString: 224 cycles and 41 a byte when the string fits
+        AddStringBody 13, 21, 23, 39, 12, 0, 36
+
+        .res 64                         ; the routine below starts a page: a branch across one costs a cycle
+; The VRAM structure: address (big-endian), a control byte (bit 7 step 32, bit 6 fill, bits 5-0 length, 0 is 64), the data; $4C calls a substructure, $60 returns, bit 7 set ends.
+; The status is read before every record (X keeps the last), PPUCTRL is written once per record, and a record at $3Fxx ends with the palette-mirror reset.
+; A call leaves carry set; the pointer add keeps its carry and overflow for the exit flags. Page zero: only the pointer at $00/$01 (and $05/$06 from FetchDirectPtr).
+VRAMStructBody:
+        jsr FetchDirectPtr
+@rec:   ldx PPUSTAT
+        ldy #$00
+        lda ($00),y
+        bpl @r2
+        rts                             ; the end: A = its byte, X = the status, Y = 0, N = 1
+@r2:    cmp #$4C
+        beq @call
+        cmp #$60
+        beq @ret
+        sta PPUADDR
+        pha                             ; the high byte, for the palette rule
+        iny
+        lda ($00),y
+        sta PPUADDR
+        iny
+        lda ($00),y
+        tax                             ; the control byte
+        lda ZP_PPUCTRL                  ; step 32 from bit 7: it costs one cycle less than step 1
+        ora #$04
+        cpx #$80
+        bcs @s1
+        and #$FB
+@s1:    sta ZP_PPUCTRL
+        sta PPUCTRL
+        iny
+        txa
+        asl                             ; N = fill
+        php
+        txa
+        and #$3F
+        bne @l1
+        lda #$40
+@l1:    tax                             ; the count
+        plp
+        bmi @fill
+@c:     lda ($00),y                     ; 18 cycles a byte, and one more when the read crosses a page
+        sta PPUDATA
+        iny
+        nop
+        dex
+        bne @c
+        beq @adv
+@adv:   pla
+        cmp #$3F                        ; 19 cycles with the palette-mirror reset, 5 without: 14 apart
+        beq @pal
+        jmp @np
+@pal:   sta PPUADDR
+        stx PPUADDR
+        stx PPUADDR
+        stx PPUADDR
+@np:    tya
+        clc
+        adc $00
+        sta $00
+        lda $01
+        adc #$00
+        sta $01
+        jmp @rec
+@call:  lda $01
+        pha
+        lda $00
+        pha
+        iny
+        lda ($00),y
+        tax
+        iny
+        lda ($00),y
+        sta $01
+        stx $00
+        sec
+        jmp @rec
+@ret:   jmp @r2x                        ; 11 cycles: a call and its return cost 115
+@r2x:   nop
+        nop
+        nop
+        nop
+        pla
+        clc
+        adc #$03
+        sta $00
+        pla
+        adc #$00
+        sta $01
+        jmp @rec
+@fill:  lda ($00),y                     ; 17 cycles a byte
+@f:     sta PPUDATA
+        nop
+        nop
+        nop
+        nop
+        dex
+        bne @f
+        pla                             ; a fill's own end: the carry set stands for the INY of the data byte, two cycles less
+        cmp #$3F
+        beq @fpal
+        jmp @fnp
+@fpal:  sta PPUADDR
+        stx PPUADDR                     ; X = 0
+        stx PPUADDR
+        stx PPUADDR
+@fnp:   tya
+        sec
+        adc $00
+        sta $00
+        lda $01
+        adc #$00
+        sta $01
+        jmp @rec
+        .assert .hibyte(VRAMStructBody) = .hibyte(* - 1), lderror, "VRAMStructWrite: the body must sit in one page"
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------
 ; Bodies
 ; ---------------------------------------------------------------------------------------------------------------------------------------
         .segment "HIGH"
 
-MemFillBody:                            ; A = value, X = first page, Y = last page: from the last page down, index 0 first and then $FF down to 1
-        sty $01
-        cpx $01                         ; C = first >= last, Z = equal (carry is set only when the first page is above the last)
-        bne @ne
-        nop
-        nop                             ; four cycles (six before the clv below): the equal-pages path keeps the one page figure of the cycle probe
-@go:    ldy #$00
-        sty $00
+        .res 14                         ; what follows keeps its address
+MemFillBody:                            ; (last - first + 1) mod 256 pages from the last down, index 0 first and then $FF down to 1, 29 + 2825 cycles a page.
+        sty $01                         ; The pointer in $00/$01 is read at every store and a fill can go through it, so the pages are counted in X
+        tay                             ; the value
+        txa
+        clc
+        sbc $01                         ; first - last - 1: C set only if the first page is above the last; the count runs from here up to 0
+        tax
+        tya
+        ldy #$00
+        sty a:$0000                     ; absolute, for its cycle
 @page:  sta ($00),y
         ldy #$FF
 @b:     sta ($00),y
         dey
         bne @b
-        cpx $01
-        bne @more
-        dec $01                         ; $01 = the first page minus one
-        clc
-        clv                             ; the routine's last subtract leaves V clear
-        ldx #$00                        ; Z set, N clear, Y = 0
+        dec $01
+        inx
+        bne @next
+        clv                             ; what it leaves: X = Y = 0, Z set, N and V clear, $01 = the first page minus one
         rts
-@more:  dec $01
-        jmp @page                       ; Y is 0
-@ne:    bcc @go                         ; first below last
-        jsr @go                         ; first above last: down through page zero and wrapping to the first page; C = 0 here
-        sec
-        rts
+@next:  jmp @page                       ; Y is 0
+        .assert .hibyte(MemFillBody) = .hibyte(* - 1), lderror, "MemFill: the fill loop must sit in one page"
 
-CounterLogicBody:                       ; X = first counter, A = last counter that always counts, Y = last counter of the group that counts on the wrap
-        stx $00
-        dec $00,x
-        bpl @n
-        lda #$09
-        sta $00,x
-        tya
-@n:     tax                             ; the last counter of the group
-        cpx $00
-        beq @o
-@l:     lda $00,x
-        beq @z
-        dec $00,x
-@z:     dex
-        cpx $00
-        bne @l
-@o:     rts                             ; X = the first counter, Z and C set, N clear
+        .res 25                         ; what follows keeps its address
 
-Pixel2NamBody:                          ; $02 = y, $03 = x: $00/$01 = the nametable address; A = $01, C = bit 2 of x
-        lda $02
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        ora #$20
-        sta $00
-        lda $02
-        asl
-        asl
-        and #$E0
-        sta $01
-        lda $03
-        lsr
-        lsr
-        lsr
-        ora $01
-        sta $01
-        rts
+        .res 30                         ; Pixel2NamConv too
 
-Nam2PixelBody:                          ; $00/$01 = a nametable address: $02 = y, $03 = x; A = $02, C = bit 1 of $01
-        lda $01
-        asl
-        asl
-        asl
-        sta $03
-        lda $00
-        asl
-        asl
-        asl
-        asl
-        asl
-        asl
-        sta $02
-        lda $01
-        lsr
-        lsr
-        and #$38
-        ora $02
-        sta $02
-        rts
+        .res 28                         ; and Nam2PixelConv
 
 ReadPadsBody:                           ; latch with $FB, then 8 bits: $F5 pad 1, $00 expansion 1, $F6 pad 2, $01 expansion 2
-        bit $00
+        lda $00                         ; three cycles; V stays the caller's
         lda ZP_4016
         ora #$01
         sta JOY1
@@ -365,7 +659,7 @@ ReadPadsBody:                           ; latch with $FB, then 8 bits: $F5 pad 1
         rts
 
 ReadOrDownVerifyBody:                   ; all four reads must agree before they are OR'ed
-        jsr ReadPads
+        jsr ReadPadsBody
 @r:     lda ZP_PAD1
         sta $02
         lda $00
@@ -374,7 +668,7 @@ ReadOrDownVerifyBody:                   ; all four reads must agree before they 
         sta $04
         lda $01
         sta $05
-        jsr ReadPads
+        jsr ReadPadsBody
         lda ZP_PAD1
         cmp $02
         bne @r
@@ -391,7 +685,7 @@ ReadOrDownVerifyBody:                   ; all four reads must agree before they 
         jmp PadsDown
 
 ReadDownExpBody:                        ; pads, then the expansion bits to $F7/$F8; four edge bytes against the raw values kept in $F1-$F4
-        jsr ReadPads
+        jsr ReadPadsBody
         lda $00
         sta ZP_PAD1HELD
         lda $01
@@ -421,19 +715,8 @@ VRAMFillBody:                           ; A = high address: below $20 pattern da
         ldy #$00
         sty PPUADDR
         cmp #$20
-        bcs @nt
-        ldx $02                         ; pattern data: Y pages (0 is 256)
-        lda $01
-@p:     sta PPUDATA
-        dey
-        bne @p
-        dex
-        bne @p
-        lda $00                         ; A = the high byte, C clear from the compare
-        ldy $02
-        ldx $01                         ; N and Z from X
-        rts
-@nt:    lda $01                         ; four pages of X, then the attribute table of the last page
+        bcc @pat
+        txa                             ; a name table: four pages of X, then the attribute table of the last page
         ldx #$04
 @a:     sta PPUDATA
         dey
@@ -441,8 +724,7 @@ VRAMFillBody:                           ; A = high address: below $20 pattern da
         dex
         bne @a
         lda $00
-        clc
-        adc #$03
+        adc #$02                        ; C is set: the high byte plus 3
         sta PPUADDR
         lda #$C0
         sta PPUADDR
@@ -455,132 +737,140 @@ VRAMFillBody:                           ; A = high address: below $20 pattern da
         ldy $02
         ldx $01                         ; N and Z from X, C from the high byte plus 3
         rts
-
-; The VRAM structure: address (big-endian), a control byte (bit 7 step 32, bit 6 fill, bits 5-0 length, 0 is 64), the data; $4C calls a substructure, $60 returns, bit 7 set ends.
-; The status is read before every record (X keeps the last), PPUCTRL is written once per record, and a record at $3Fxx ends with the palette-mirror reset.
-; A call leaves carry set; the pointer add keeps its carry and overflow for the exit flags. Page zero: only the pointer at $00/$01 (and $05/$06 from FetchDirectPtr).
-VRAMStructBody:
-        jsr FetchDirectPtr
-@rec:   ldx PPUSTAT
-        ldy #$00
-        lda ($00),y
-        bpl @r2
-        rts                             ; the end: A = its byte, X = the status, Y = 0, N = 1
-@r2:    cmp #$4C
-        beq @call
-        cmp #$60
-        beq @ret
-        sta PPUADDR
-        pha                             ; the high byte, for the palette rule
-        iny
-        lda ($00),y
-        sta PPUADDR
-        iny
-        lda ($00),y
-        tax                             ; the control byte
-        lda ZP_PPUCTRL
-        and #$FB
-        cpx #$80
-        bcc @s1
-        ora #$04
-@s1:    sta ZP_PPUCTRL
-        sta PPUCTRL
-        iny
-        txa
-        asl                             ; N = fill
-        php
-        txa
-        and #$3F
-        bne @l1
-        lda #$40
-@l1:    tax                             ; the count
-        plp
-        bmi @fill
-@c:     lda ($00),y
-        sta PPUDATA
-        iny
-        dex
-        bne @c
-        beq @adv
-@fill:  lda ($00),y
-@f:     sta PPUDATA
-        dex
-        bne @f
-        iny
-@adv:   pla
-        cmp #$3F
-        bne @np
-        sta PPUADDR
-        lda #$00
-        sta PPUADDR
-        sta PPUADDR
-        sta PPUADDR
-@np:    tya
-        clc
-        adc $00
-        sta $00
+@pat:   lda $00                         ; 5 cycles of pad: the table costs 71 and 2,308 a page
+        nop
+        ldx $02                         ; pattern data: Y pages (0 is 256)
         lda $01
-        adc #$00
-        sta $01
-        jmp @rec
-@call:  lda $01
-        pha
-        lda $00
-        pha
-        iny
-        lda ($00),y
-        tax
-        iny
-        lda ($00),y
-        sta $01
-        stx $00
-        sec
-        jmp @rec
-@ret:   pla
-        clc
-        adc #$03
-        sta $00
-        pla
-        adc #$00
-        sta $01
-        jmp @rec
-
-WriteVRAMBufferBody:                    ; the buffer at $0302 is a VRAM structure without fill, step 32 or calls; afterwards it is empty
-        lda ZP_PPUCTRL
-        and #$FB
-        sta ZP_PPUCTRL
-        sta PPUCTRL
-        ldx PPUSTAT
-        ldy #$00
-@e:     lda $0302,y
-        bmi @d
-        sta PPUADDR
-        pha                             ; the high byte
-        iny
-        lda $0302,y
-        sta PPUADDR
-        iny
-        lda $0302,y
-        iny
-        tax                             ; the count (0 is 256)
-@c:     lda $0302,y
-        sta PPUDATA
-        iny
+@p:     sta PPUDATA
+        dey
+        bne @p
         dex
-        bne @c
-        pla
-        cmp #$3F                        ; carry: the high byte was $3F or more
-        bne @e
-        sta PPUADDR                     ; the palette-mirror reset
-        lda #$00
-        sta PPUADDR
-        sta PPUADDR
-        sta PPUADDR
-        beq @e
-@d:     sta $0302
-        lda #$00
-        sta $0301
+        bne @p
+        lda $00                         ; A = the high byte, C clear from the compare
+        ldy $02
+        ldx $01                         ; N and Z from X
         rts
+
+; UploadObject's pass 2. One tile a sprite; the pad is in front of each loop, so that the first sprite does not take it. A column's end: matched flips (00, 11)
+; left no column count and leave at once; the others (10, 01) step $0A and go round again.
+
+; flags 00 and 10, sequential tiles: Y = the tile number, X = the slot
+UoAsPad:
+        CyclePad 30
+UoAsFirst:
+        tya
+        sta $0201,x
+        inx
+        inx
+        inx
+        inx
+        iny
+        dec $0B
+        bne UoAsPad
+        lda $05
+        beq UoEnd00
+        lda $04
+        sta $0B
+        tya
+        clc
+        adc $0A
+        tay
+        nop
+        nop
+        dec $05
+        bne UoAsPad
+        ldy $07                         ; flags 10: A = Y = the last tile number, C set
+        dey
+        tya
+        sec
+        ldx #$00
+        rts
+UoEnd00:
+        inx                             ; A = 4 x sprites + 1 + offset; Y = the loop's: one past the last tile
+        txa
+        ldx #$00
+        clc
+        rts
+        .assert .hibyte(UoAsPad) = .hibyte(* - 1), lderror, "UploadObject: pass 2 must sit in one page"
+
+
+Uo10:   ldy #$0A                        ; flags 10: the columns from the last one, each ascending
+        lda ($00),y
+        and #$0F
+        sta $05
+        ldy $03
+        beq @s
+        lda $0B                         ; the sprites
+        sec
+        sbc $04
+        tay                             ; the last column's first index
+        lda $04
+        sta $0B
+        asl
+        eor #$FF
+        clc
+        adc #$01
+        sta $0A                         ; -2 x rows from one column's end to the next one's start
+        ldx $0C
+        PadA 32
+        jmp UoBnFirst
+@s:     lda $0B
+        clc
+        adc $02
+        sta $07                         ; one past the last tile
+        sec
+        sbc $04
+        tay
+        lda $04
+        sta $0B
+        asl
+        eor #$FF
+        clc
+        adc #$01
+        sta $0A
+        ldx $0C
+        PadA 31
+        jmp UoAsFirst
+
+
+; flags 00 and 10, table tiles: Y = the index, X = the slot
+UoBnPad:
+        CyclePad 26
+UoBnFirst:
+        lda ($02),y
+        sta $0201,x
+        inx
+        inx
+        inx
+        inx
+        iny
+        dec $0B
+        bne UoBnPad
+        lda $05
+        beq UoBnEnd00
+        lda $04
+        sta $0B
+        tya
+        clc
+        adc $0A
+        tay
+        nop
+        nop
+        dec $05
+        bne UoBnPad
+        ldy #$FF                        ; flags 10: A = Y = $FF
+        tya
+        clc
+        ldx #$00
+        rts
+UoBnEnd00:
+        inx
+        txa
+        ldx #$00
+        clc
+        rts
+        .assert .hibyte(UoBnPad) = .hibyte(* - 1), lderror, "UploadObject: pass 2 must sit in one page"
+        .res 229 - 201
 
 ; A = high address, X = low address, Y = length, then the pointer: the string goes to the buffer if it fits ($0300 holds the biggest index). The address is kept
 ; at $02 (low) and $03 (high), and the text pointer stays at its start.
@@ -590,143 +880,90 @@ PrepareStringBody:
         sty $04
         jsr FetchDirectPtr
         ldy #$00
-        jmp AddString
+        jmp AddStringSlow
 
-; A = high address, X = low address, then the pointer: a width/height byte and height rows of width bytes, put as strings one nametable row apart
-PrepareStringsBody:
-        sta $03
-        stx $02
-        jsr FetchDirectPtr
-        ldy #$00
-        lda ($00),y
-        pha
-        and #$0F
-        sta $04
-        pla
-        lsr
-        lsr
-        lsr
-        lsr
-        pha                             ; the rows left, on the stack
-        ldy #$01                        ; the text index (the size byte is the first): it runs on from row to row
-@r:     pla
-        beq @ok
-        sec
-        sbc #$01
-        pha
-        jsr AddString
-        bcs @bad
+; flags 11 and 01, sequential tiles: Y = the tile number; X steps down before each tile
+UoEsPad:
+        CyclePad 27
+UoEsFirst:
+        dex
+        dex
+        dex
+        dex
+        tya
+        sta $0201,x
         iny
-        jmp @r
-@ok:    dey                             ; Y = the index of the last text byte
-        lda #$FF
-        rts
-@bad:   pla                             ; did not fit: A = 1, C = 1, X = $0301, back to the caller at once
-        lda #$01
-        rts
-
-; $02/$03 address (low, high), $04 length (0 is 256), Y = the index of the first byte of the data at ($00). Every byte put moves the fill index up, and one that reaches the limit in $0300 ends the call:
-; $FF goes to the old fill index, which stays in $0301, and A = 1, C = 1, X = $0301. Else $0301 = the new index, A = $FF, Y = the offset of the last byte, the address
-; one row on (its high-byte add leaves C and V), $05 = 0 (the count) and $06 = 0.
-AddString:
-        ldx $0301
-        lda $03
-        sta $0302,x
-        inx
-        cpx $0300
-        bcs @full
-        lda $02
-        sta $0302,x
-        inx
-        cpx $0300
-        bcs @full
+        dec $0B
+        bne UoEsPad
+        lda $05
+        beq UoEsEnd11
         lda $04
-        sta $0302,x
-        inx
-        cpx $0300
-        bcs @full
-        lda $04
-        sta $05                         ; the bytes left: 0 is 256
-@c:     lda ($00),y
-        sta $0302,x
-        inx
-        cpx $0300
-        bcs @full
-        iny
+        sta $0B
+        txa
+        clc
+        adc $0A
+        tax
+        nop
+        nop
         dec $05
-        bne @c
-        lda #$FF
-        sta $0302,x
-        stx $0301
-        dey                             ; the index of the last byte
-        lda $02
+        bne UoEsPad
+        tya                             ; flags 01: A = Y = one past the last tile
+        ldx #$00
         clc
-        adc #$20
-        sta $02
-        lda $03
-        adc #$00
-        sta $03
-        lda #$00
-        sta $06
-        lda #$FF
         rts
-@full:  ldx $0301
-        lda #$FF
-        sta $0302,x
-        lda #$01
-        sec
-        rts
-
-ReadVRAMBufferBody:                         ; X = start, Y = structures: address (2 bytes, big-endian) then the byte read
-        lda PPUSTAT
-@l:     lda $0300,x
-        sta PPUADDR
+UoEsEnd11:
+        ldx $07                         ; flags 11: A = 4 x sprites + 1 + offset; Y = the last tile number
         inx
-        lda $0300,x
-        sta PPUADDR
-        lda PPUDATA
-        lda PPUDATA
-        inx
-        sta $0300,x
-        inx
+        txa
         dey
-        bne @l
-        rts
-
-GetVRAMBufferByteBody:                  ; X = start, Y = structure (from 1), $00/$01 = address wanted: A = the byte, carry clear if it was read
-@l:     dey
-        beq @g
-        inx
-        inx
-        inx
-        jmp @l
-@g:     txa
-        tay                             ; Y = the entry
-        lda $0300,x
-        cmp $00
-        bne @n1
-        lda $0301,x
-        cmp $01
-        bne @n2
-        inx
-        inx
-        lda $0300,x
+        ldx #$00
         clc
         rts
-@n1:    lda $00
-        sta $0300,x
-        iny
-        lda $01                         ; A = the key's second byte, N and Z from it
-        sta $0301,x
-        sec
-        rts
-@n2:    inx
-        iny
-        lda $01
-        sta $0300,x
-        sec
-        rts
+        .assert .hibyte(UoEsPad) = .hibyte(* - 1), lderror, "UploadObject: pass 2 must sit in one page"
 
+; flags 11 and 01, table tiles: Y = the index
+UoFbPad:
+        CyclePad 23
+UoFbFirst:
+        dex
+        dex
+        dex
+        dex
+        lda ($02),y
+        sta $0201,x
+        iny
+        dec $0B
+        bne UoFbPad
+        lda $05
+        beq UoFbEnd11
+        lda $04
+        sta $0B
+        txa
+        clc
+        adc $0A
+        tax
+        nop
+        nop
+        dec $05
+        bne UoFbPad
+        tya                             ; flags 01: A = Y = the sprites
+        ldx #$00
+        clc
+        rts
+UoFbEnd11:
+        ldx $07
+        inx
+        txa
+        ldy #$FF
+        ldx #$00
+        clc
+        rts
+        .assert .hibyte(UoFbPad) = .hibyte(* - 1), lderror, "UploadObject: pass 2 must sit in one page"
+        .res 145 - 120
+
+        .res 31                         ; ReadVRAMBuffer sits at its entry
+
+        .res 54 - 4                     ; GetVRAMBufferByte sits at its entry; 3 of its bytes go to the keyboard read below, 1 to LoadTileset
 
 ReadKeyboardBody:                       ; the Famicom keyboard peripheral: nine rows from $08 down to $00, two nibbles each; a row with no answer ends the read
         lda ZP_4016
@@ -735,6 +972,7 @@ ReadKeyboardBody:                       ; the Famicom keyboard peripheral: nine 
         tay                             ; Y = the latch mirror
         ora #$05
         sta JOY1
+        jsr KbRts                       ; 12 cycles for the keyboard to reset
         ldx #$08
 @row:   tya
         ora #$04
@@ -759,23 +997,77 @@ ReadKeyboardBody:                       ; the Famicom keyboard peripheral: nine 
         sta $00,x
         dex
         bpl @row
+        .assert .hibyte(@row) = .hibyte(*), lderror, "ReadKeyboard: the row loop must sit in one page"
         sty JOY1
         lda #$FF                        ; X = $FF
         rts
-@none:  sty JOY1                        ; A = 0, X = the row
+@none:  nop
+        sty JOY1                        ; A = 0, X = the row
         rts
 
-KbWait:                                 ; 50 cycles with the call; A is lost
-        lda #$07
-        sec
-@w:     sbc #$01
+KbWait:                                 ; 50 cycles with the call; A is lost, V is kept
+        lda #$40
+@w:     lsr
         bne @w
-        rts
+        .assert .hibyte(@w) = .hibyte(*), lderror, "KbWait: the loop must sit in one page"
+        nop
+KbRts:  rts
 
 ; LoadTileset: A = low address nibble in bits 7-4 and flags in 3-0 (bit 0 fill, bit 1 read, bits 3-2 plane type), Y = high address, X = tiles, the pointer after the JSR
 ; Page zero: $00/$01 the source pointer, $02 the tile count, $03 the fill byte, $04 the flags; $05 and $06 are not touched. The pointer is fetched inline (the
-; FetchDirectPtr sequence, same reads and cycles, without its scratch). Exit: A = the pointer's high byte, $02 = 0, $03 = the fill byte, $04 = the flags,
-; X = Y = 0, Z set, N clear, carry = the read flag. The three NOPs and the exit sequence keep the cost of the old code.
+; FetchDirectPtr sequence, same reads, without its scratch). Exit: A = the pointer's high byte, $02 = 0, $03 = the fill byte, $04 = A as passed,
+; X = Y = 0, Z set, N clear, carry = the read flag.
+; Cost, entry to return: a fixed part by plane type, read flag (+3) and fill bit (+4), a cost per tile by type and read flag, and one cycle for each page cross
+; of a source read. Every other path takes the same time whatever the data, so no branch here or in the plane routines may cross a page.
+LoadTilesetBody:
+        pha                             ; the whole of A: it gives the low address now and goes back to $04 at the exit
+        and #$0F
+        sta $04                         ; the flags: the table index (bit 1 is the read flag, bits 3-2 the type)
+        stx $02
+        lda ZP_PPUCTRL
+        and #$FB
+        sta ZP_PPUCTRL
+        sta PPUCTRL
+        lda PPUSTAT
+        sty PPUADDR                     ; both address bytes go out ahead of the pointer fetch
+        tsx
+        lda $0101,x                     ; the pushed A
+        and #$F0
+        sta PPUADDR
+        lda $0102,x
+        sta $00
+        clc
+        adc #$02
+        sta $0102,x
+        lda $0103,x
+        sta $01
+        adc #$00
+        sta $0103,x
+        ldy #$01
+        lda ($00),y
+        tax
+        iny
+        lda ($00),y
+        sta $01
+        stx $00
+        lda $04
+        lsr                             ; carry = the fill bit
+        ldx #$00
+        bcc @nf                         ; the set path is 4 cycles longer
+        dex
+        bcs @nf
+@nf:    stx $03                         ; the fill byte
+        lsr                             ; carry = the read flag, A = the plane type
+        beq @typed                      ; type 0: straight on
+        and #$02
+        beq @one                        ; type 1: 6 cycles more than type 0
+        nop                             ; types 2 and 3: 10 more
+        nop
+        bne @typed                      ; always
+@one:   nop
+@typed: bcc @go
+        lda PPUDATA                     ; the first read of a buffered address is stale
+@go:    ldy #$00                        ; and on into the first tile
 TsTile: ldx $04
         lda TileHi,x
         pha
@@ -786,58 +1078,58 @@ TsTile: ldx $04
 ; plane types 0 to 3). The pad sits in the tile loop, not after it. The loop's back-branch is a beq over a jmp (the body outgrew a branch's reach).
 TWr0:   jsr PlData
         jsr PlData
-        PadN 27
+        PadN 21
         jmp TNext
 TWr1:   jsr PlData
         jsr PlFill
-        PadN 26
+        PadN 20
         jmp TNext
 TWr2:   jsr PlFill
         jsr PlData
-        PadN 25
+        PadN 19
         jmp TNext
 TWr3:   jsr PlXor
-        tya
-        sec
-        sbc #$08
-        tay
+        ldy #$00                        ; the same eight source bytes again
         jsr PlData
         PadN 3
         jmp TNext
 TRd0:   jsr RdData
         jsr RdData
-        PadN 91
+        PadN 85
         jmp TNext
 TRd1:   jsr RdData
         jsr RdSkip
-        PadN 93
+        PadN 87
         jmp TNext
 TRd2:   jsr RdSkip
         jsr RdData
-        PadN 95
+        PadN 86
         jmp TNext
-TRd3:   jsr RdSkip
-        jsr RdData
-        PadN 126
+TRd3:   jsr PlXor                       ; not read-only: the destination's eight bytes go out first, each XOR the fill byte, one address past the start
+        ldy #$00
+        jsr RdData                      ; then eight reads into them: the stale one, then the tile's bytes 9 to 15
+        PadN 38
 TNext:  tya
         clc
         adc $00
         sta $00
-        bcc @n
+        bcc @same                       ; both ways take 10 cycles to @n, with or without a carry into the high byte
         inc $01
+        bcs @n
+@same:  nop
+        nop
+        bcc @n
 @n:     ldy #$00
         dec $02
-        beq @done
-        jmp TsTile
-@done:
+        bne @more                       ; the exit is in line: the last tile costs 4 cycles less than the others
         pla
         sta $04                         ; the whole of A as passed
         lsr
-        lsr
+        lsr                             ; carry = the read flag
         lda $01
-        ldx #$00
-        nop                             ; 2 cycles: the PPUADDR high byte no longer goes through $03 (-6) and the exit restores $04 from the stack (+4)
+        ldx $02                         ; zero: X = 0, Z set
         rts
+@more:  jmp TsTile
 PlData: ldx #$08
 @l:     lda ($00),y
         sta PPUDATA
@@ -853,243 +1145,177 @@ RdData: ldx #$08
         bne @l
         rts
 
-
-LoadTilesetBody:
-        sta $04
-        stx $02
-        lda ZP_PPUCTRL
-        and #$FB
-        sta ZP_PPUCTRL
-        sta PPUCTRL
-        lda PPUSTAT
-        sty PPUADDR                     ; the high address byte goes out first, ahead of the pointer fetch (the same writes in the same order)
-        tsx
-        lda $0101,x
-        sta $00
-        clc
-        adc #$02
-        sta $0101,x
-        lda $0102,x
-        sta $01
-        adc #$00
-        sta $0102,x
-        ldy #$01
-        lda ($00),y
-        tax
-        iny
-        lda ($00),y
-        sta $01
-        stx $00
-        lda $04
-        and #$F0
-        sta PPUADDR
-        lda $04
-        lsr
-        lda #$00
-        bcc @nf
-        lda #$FF
-@nf:    sta $03                         ; the fill byte
-        lda $04
-        pha                             ; the whole of A as passed: it goes back to $04 at the exit
-        and #$0F
-        sta $04                         ; the flags: the table index (bit 1 is the read flag, bits 3-2 the type)
-        and #$02
-        beq @go
-        lda PPUDATA                     ; the first read of a buffered address is stale
-@go:    ldy #$00
-        jmp TsTile
-        .res 10
-
 ; UploadObject: $00/$01 = the 12-byte object (render flag, y, y fraction, x, x fraction, frame, tile pointer big-endian, flags, palette, size nibbles, OAM offset)
-; Render flag 0 draws, a negative one hides, a positive one returns at once. Page zero: $02-$0C only. Pass 1 writes Y, attribute and X through a 16-bit pointer
-; (a long object runs into page 3); pass 2 writes the tile numbers with an 8-bit offset that wraps inside page 2.
+; Render flag 0 draws, a negative one hides, a positive one returns at once (77 cycles; no rows 39, no columns 54). Page zero: $02-$0C only.
+; A drawn object costs c0 + cn x sprites + cw x columns (and one for a tile table read across a page), by flag bits 4 and 0 and by sequential or table tiles:
+;   00: 189/182, 130/129, 26    01: 192/185, 127/126, 57    10: 220/213, 130/129, 57    11: 209/202, 127/126, 26
+; Pass 1 writes Y, attribute and X column by column (an object that runs past the OAM page goes on in page 3) and adds frame x sprites to the tile base; the
+; first sprite's share is written while the structure is read. Pass 2 writes the tile numbers with an 8-bit offset that wraps inside page 2. A base under $100
+; gives the numbers themselves, else they are read from there. Exits: X = 0, Z set, N clear; see each one for A, Y and C.
+UoNoRows:                               ; A = 0, X = 0, Y = $0A
+        lda #$00
+        tax
+        nop
+        rts
+UoNoCols:
+        PadN 15
+        ldx #$00                        ; A = 0, Y = $0A
+        rts
+
 UploadObjectBody:
         ldy #$00
         lda ($00),y
         beq @draw
         bmi @draw
-        pha                             ; $01-$7F: nothing is drawn, A = the flag, X = byte 1
-        iny
-        lda ($00),y
-        tax
-        pla
-@none: rts
-@draw:  sta $0C                         ; bit 7 set: hide
+        jmp UoNotDrawn
+@draw:  tax                             ; bit 7: hidden
         ldy #$0A
         lda ($00),y
+        cmp #$10
+        bcc UoNoRows
         and #$0F
-        beq @none
+        beq UoNoCols
         sta $05                         ; columns
         lda ($00),y
         lsr
         lsr
         lsr
         lsr
-        beq @none
         sta $04                         ; rows
-        ldy #$0B
+        sta $0A                         ; rows left in the first column
+        iny
         lda ($00),y
-        sta $02                         ; the OAM pointer, 16-bit
-        lda #$02
-        sta $03
+        sta $0C                         ; the OAM offset
         ldy #$01
         lda ($00),y
-        ldx $0C
-        bpl @y0
+        cpx #$80
+        bcc @y0
         lda #$F4                        ; hidden: every Y stays $F4
-@y0:    sta $07                         ; the Y of the first row
-        ldy #$03
-        lda ($00),y
-        sta $08                         ; the X of the first column
+@y0:    ldx $0C
+        sta $07                         ; the Y of a column's first sprite
+        sta $0200,x
         ldy #$08
-        lda ($00),y
-        sta $06                         ; flags: bit 4 mirrors the columns, bit 0 the rows
-        ldy #$09
+        lda ($00),y                     ; flags: bit 0 to attribute bit 7, bit 4 to bit 6
+        and #$11
+        cmp #$10
+        and #$01
+        ror
+        ror
+        sta $09
+        iny
         lda ($00),y
         and #$23
-        sta $09                         ; the attribute
-        lda $06
-        lsr
-        bcc @nv
-        lda $09
-        ora #$80
-        sta $09
-@nv:    lda $06
-        and #$10
-        beq @nh
-        lda $09
-        ora #$40
-        sta $09
-@nh:    lda $05
-        sta $0B                         ; columns left
-@col:   lda $07
-        sta $0A                         ; this column's Y
-        ldx $04                         ; rows left
-@row:   ldy #$00
-        lda $0A
-        sta ($02),y
-        ldy #$02
-        lda $09
-        sta ($02),y
-        iny
-        lda $08
-        sta ($02),y
-        lda $0A
-        cmp #$F4
-        beq @ny                         ; $F4 stays $F4
+        ora $09
+        sta $09                         ; the attribute, and pass 2's flips
+        sta $0202,x
+        ldy #$03
+        lda ($00),y
+        sta $08                         ; the X of the column
+        sta $0203,x
+        ldy #$05
+        lda ($00),y
+        sta $06                         ; the frame
+        ldy #$07
+        lda ($00),y
+        clc
+        adc $06
+        sta $02                         ; the tile base, one frame added for the first sprite
+        dey
+        lda ($00),y
+        adc #$00
+        sta $03
+        lda #$01
+        sta $0B                         ; sprites
+        lda $07
+        cmp #$F4                        ; $F4 stays $F4, five cycles sooner
+        beq @hold
         clc
         adc #$08
-        sta $0A
-@ny:    lda $02
+        nop
+@hold:  tay                             ; Y = the next sprite's Y
+        txa
         clc
         adc #$04
+        tax
+        bcs UoWrap
+        bcc UoRowEnd
+
+UoWrap:                                 ; the OAM offset has passed the page: after the last sprite, go on as if it had not (same cycles)
+        lda a:$000A
+        cmp #$01
+        bne @on
+        lda $05
+        cmp #$01
+        bne @on
+        dec $05
+        jmp UoTiles
+@on:    jmp Uo3Next
+
+UoCol:  ldy $07                         ; Y = the sprite's Y
+        lda $04
+        sta $0A                         ; rows left
+UoRow:  tya
+        sta $0200,x
+        cmp #$F4
+        beq @hold                       ; $F4 stays $F4
+        clc
+        adc #$08
+        tay
+@hold:  lda $09
+        sta $0202,x
+        lda $08
+        sta $0203,x
+        lda $06
+        clc
+        adc $02
         sta $02
-        bcc @nc
-        inc $03
-@nc:    dex
-        bne @row
+        lda $03
+        adc #$00
+        sta $03
+        inc $0B
+        txa
+        clc
+        adc #$04
+        tax
+        bcs UoWrap
+UoRowEnd:
+        dec $0A
+        bne UoRow
         lda $08
         clc
         adc #$08
         sta $08
-        dec $0B
-        bne @col
-        ; pass 2: the tile numbers. Base = bytes 6 and 7 (big-endian) + byte 5 x rows x columns.
-        ldy #$07
-        lda ($00),y
-        sta $02
-        ldy #$06
-        lda ($00),y
-        sta $03
-        lda #$00
-        ldx $05
-@m:     clc
-        adc $04
-        dex
-        bne @m
-        sta $0B                         ; tiles per frame
-        ldy #$05
-        lda ($00),y
-        tax
-        beq @nf
-@f:     lda $02
-        clc
-        adc $0B
-        sta $02
-        bcc @fc
-        inc $03
-@fc:    dex
-        bne @f
-@nf:    lda #$00
-        sta $07                         ; index of the first tile of the column
-        lda $06
-        and #$10
-        beq @c0
-        ldx $05
-        dex
-        beq @c0
-@cb:    lda $07
-        clc
-        adc $04
-        sta $07
-        dex
-        bne @cb
-@c0:    lda $05
-        sta $09                         ; columns left
-        ldy #$0B
-        lda ($00),y
-        tax                             ; the OAM offset wraps inside page 2
-@col2:  lda $06
-        and #$01
-        beq @r0
-        lda $04
-        sec
-        sbc #$01
-        jmp @r1
-@r0:    lda #$00
-@r1:    sta $08                         ; the row within the column
-        lda $04
-        sta $0A                         ; rows left
-@row2:  lda $08
-        clc
-        adc $07
-        sta $0B                         ; tile index
-        lda $03
-        bne @mem
-        lda $02
-        clc
-        adc $0B                         ; high byte 0: the tile number is the base plus the index
-        jmp @st
-@mem:   ldy $0B
-        lda ($02),y                     ; else it is read from memory at the base plus the index
-@st:    sta $0201,x
-        inx
-        inx
-        inx
-        inx
-        lda $06
-        and #$01
-        beq @rinc
-        dec $08
-        jmp @rn
-@rinc:  inc $08
-@rn:    dec $0A
-        bne @row2
-        lda $06
-        and #$10
-        beq @cinc
-        lda $07
-        sec
-        sbc $04
-        sta $07
-        jmp @cn
-@cinc:  lda $07
-        clc
-        adc $04
-        sta $07
-@cn:    dec $09
-        bne @col2
-        lda #$FF                        ; the exit a game can see: A = $FF, X = 0, Y = $FF
-        ldx #$00
-        ldy #$FF
-        rts
+        dec $05
+        bne UoCol
+        .assert .hibyte(UoCol) = .hibyte(* - 1), lderror, "UploadObject: pass 1 must sit in one page"
+
+UoTiles:                                ; X = 4 x sprites + the offset
+        bit $09
+        bmi UoUpward
+        bvs @ten
+        ldx $0C                         ; flags 00: the tiles ascend from the base, slot after slot
+        ldy $03
+        beq @s
+        ldy #$00
+        PadA 36
+        jmp UoBnFirst
+@s:     lda $02
+        tay
+        PadA 43
+        jmp UoAsFirst
+@ten:   jmp Uo10
+UoUpward:
+        bvs @eleven
+        jmp Uo01
+@eleven:
+        stx $07                         ; flags 11: the tiles ascend from the base, from the last slot back to the first
+        ldy $03
+        beq @s11
+        ldy #$00
+        PadA 46
+        jmp UoFbFirst
+@s11:   lda $02
+        tay
+        PadA 52
+        jmp UoEsFirst
+        .res 25                     ; free: what follows keeps its address

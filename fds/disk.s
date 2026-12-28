@@ -7,10 +7,7 @@
 ; Writing: switch to write mode ($21) in the gap after a block, raise the gate and send the mark, the block and (bit 4) the CRC bytes, each when $4030 says a byte went out.
 ;
 ; An error leaves through Fail: the drive is stopped, the stack goes back to the level kept in $04 at the entry of the public call and the routine returns A = the code.
-; Temporaries: see regs.inc (T_*). T_LOADED holds the files matched; T_MODE (bits 7: copy the info to the buffer at ($00), 6: discard it) selects what the info and header routines do with their bytes.
-
-MODE_COPY = $80
-MODE_SKIP = $40
+; Temporaries: see regs.inc (T_*). T_LOADED holds the files matched. The info and header loaders have one entry for each thing done with their bytes.
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------
 ; Pinned slots
@@ -67,39 +64,32 @@ SetFileCount:
         .export GetDiskInfo
 GetDiskInfo:
         jmp GetDiskInfoBody
+DrvStopWrites:                          ; DrvStop's two writes: A has the motor bit set
+        sta FDS_CONTROL
+        and #$FE
+        sta FDS_CONTROL
+        rts
 
         .segment "CheckDiskHeader"
         .export CheckDiskHeader
 CheckDiskHeader:
-        tsx
-        stx T_SP
-        lda #$00
-        sta T_MODE
-        jsr DrvStart
-        jsr ReadInfo
-        jsr DrvStop
-        sei                             ; what it leaves: A = $20, X = 1, V and I set, the rest clear
-        clc
-        bit VMark
-        ldx #$01
-        lda #$20
-        rts
+        jmp CheckDiskHeaderCall
 
         .segment "GetNumFiles"
         .export GetNumFiles
 GetNumFiles:
-        jmp GetNumFilesBody
+        jmp GetNumFilesCall
 
         .segment "SetNumFiles"
         .export SetNumFiles
 SetNumFiles:
-        tsx
-        stx T_SP
-        jmp WriteCountRaw
+        jmp SetNumFilesCall
 
         .segment "FileMatchTest"
         .export FileMatchTest
-FileMatchTest:                          ; the file ID in $07 against the list at ($02): $09 = 0 matched, $FF not; $0E counts the matches
+FileMatchTest:                          ; a program's own loop, behind the wait for a header block: reads the header up to the address (loop.s)
+        jmp FileMatchRead
+MatchId:                                ; the file ID in $07 against the list at ($02): $09 = 0 matched, $FF not; $0E counts the matches
         ldy #$00
         lda ($02),y
         cmp #$FF
@@ -124,6 +114,68 @@ FileMatchTest:                          ; the file ID in $07 against the list at
         inc T_LOADED
         rts
 
+; a program's own disk code (the rest is in loop.s): its inline pointers, the data of the file matched and the wait for a block
+        .segment "FetchArgs"
+        .export FetchArgs
+FetchArgs:
+        jmp ArgsRead
+
+        .segment "FetchArgsProtect"
+        .export FetchArgsProtect
+FetchArgsProtect:
+        jmp ArgsWrite
+
+; ---- $E68F: A = the block code expected. The motor runs and the head is in the gap before the block: the same block start as everywhere. A wrong code is error
+; $21 + A, unwound through $04; else A = the code, X = Y = $21 + it, the byte interrupt stays up (I set). ----
+        .segment "WaitBlock"
+        .export WaitBlock
+WaitBlock:
+        tax
+        jsr BeginBlock                  ; leaves $07 = the code
+        clc
+        adc #$21
+        tax
+        tay
+        lda a:T_BLK
+        rts
+
+; ---- $E4F9: behind FileMatchTest. The address to $0A/$0B and the size to $0C/$0D, the header's end, the data block: loaded as LoadFiles loads it ($09 = 0),
+; else read and dropped. After a load $0A/$0B point past the last byte and $0C/$0D are $FFFF. ----
+        .segment "LoadFileData"
+        .export LoadFileData
+LoadFileData:
+        ldy #$00
+@f:     jsr GetByte
+        sta a:T_DEST,y
+        iny
+        cpy #4
+        bne @f
+        jsr GetByte                     ; the type
+        tay
+        jsr EndBlock
+        sty a:SEL_IRQ                   ; where LoadData takes it from
+        lda T_MATCH
+        bne @drop
+        clc                             ; the end, for afterwards: a load to the PPU does not move $0A
+        lda T_DEST
+        adc T_SIZE
+        pha
+        lda T_DEST+1
+        adc T_SIZE+1
+        pha
+        jsr LoadData
+        pla
+        sta T_DEST+1
+        pla
+        sta T_DEST
+        lda #$FF
+        sta T_SIZE
+        sta T_SIZE+1
+        bne @done
+@drop:  jsr SkipData
+@done:  lda #$00
+        rts
+
         .segment "SkipFiles"
         .export SkipFiles
 SkipFiles:                              ; $06 files: read their headers and skip their data (the head is after the file amount block or a file)
@@ -131,11 +183,26 @@ SkipFiles:                              ; $06 files: read their headers and skip
         beq @e
         dec T_COUNT
         jsr ReadHeader
+        CyclePad 4
         jsr SkipData
         jmp @l
 @e:     rts
 
-; The first boot's load, in the free bytes behind SkipFiles (the next pinned address is DriveTail, 650 bytes on): the pinned gaps hold the rarely-called code the HIGH region has no room for.
+; behind SkipFiles, up to the next pin
+VMark:  .byte $40                       ; BIT on it sets V
+
+; A file header: ID to $07 (and, copying, the ID and name to ($00)), the load address to $0A/$0B, the size to $0C/$0D, the type to Y.
+; The cadence of the name is eight bytes through the skip handler (selector 8: it reads and drops them, about 187 cycles apart), and a $4025 write comes before each of the four
+; fields (GetField: the write restarts the byte timer, so those reads come about 239 cycles apart). Copying (GetDiskInfo) keeps the name, so it reads it byte by byte.
+HeaderHead:                             ; behind the block code: the file number and the ID
+        CyclePad HDR_ID_PAD
+        jsr GetByte                     ; the file number
+        jsr GetByte
+        sta T_ID
+        rts
+; ---- behind $E4F9 (LoadFileData, loop.s, stands at its start) ----
+        .segment "LoadFileData"
+; The first boot's load, in free bytes behind a pinned entry: the pinned gaps hold the code the HIGH region has no room for.
 ; The motor starts the moment the animation ends (the 512 ms idle is part of the time before the load, not added to it); 150 ms later the
 ; drive-start's battery check ($4026 written, $4033 read), then DrvStart's rewind and second motor start begin the load.
 BootLoadFiles:                          ; the first boot: every field of the Disk ID is any but side and disk number (0), the list is empty
@@ -171,45 +238,78 @@ BootLoadFiles:                          ; the first boot: every field of the Dis
         sta FDS_EXTOUT
         lda FDS_EXTIN
         ldx #$03                        ; the first pass counts T_TRY down from 3: it waits 197 ms and 70 ms once the drive is ready
-        jmp LoadCoreX
-; The hold after the first boot's load: two counters, one CounterLogic call a frame. The first counts a frame each and reloads 9 after it passes 0;
-; the second (counted on that reload, with every counter in between) starts at $20 and ends the hold at 0: HANDOFF_FRAMES frames in all. The display is on, NMIs are off between frames.
-BootHold:
-        lda #HOLD_C1_START
-        sta HOLD_C1
-        lda #$20
-        sta HOLD_C2
-        lda #$B0
-        sta HOLD_Z83                    ; the counters of the hold: they run out at frames 177, 2 and 13, and set the cost of a frame
-        lda #$01
-        sta HOLD_Z84
-        lda #$0C
-        sta HOLD_Z92
-        lda #$44
-        sta HOLD_ZA1
-        lda #$2A
-        sta HOLD_ZB1
-@idle:  jsr VINTWait                    ; A, X and Y are kept; NMIs are off again after each
-        jsr SetScroll                   ; the scroll, the picture on, the scroll ramp (+2 a frame, its store skipped once it would reach $B0), then the two-counter logic
-        lda ZP_PPUMASK
-        sta PPUMASK
-        lda HOLD_RAMP
-        clc
-        adc #$02
-        cmp #$B0
-        bcs @noramp
-        sta HOLD_RAMP
-@noramp:
-        CyclePad HOLD_PAD
-        ldx #HOLD_C1
-        lda #$9F
-        ldy #$BF
-        jsr CounterLogic
-        lda a:HOLD_C2                   ; absolute: 4 cycles (the final frame's work is part of the 1,238 cycles from the last NMI to the display off: PHASE_D1_X counts it out)
-        bne @idle
+        jmp BootCore
+; The info block: the string, the ten Disk ID bytes against ($00) ($FF skips one) or copied to ($00) or dropped, the boot read file code to $05.
+InfoHead:                               ; behind the block code: the disk string. Each entry starts the block itself: a call in front of BeginBlock would move its writes
+        ldy #$00
+InfoString:
+        jsr GetByte
+        CyclePad STR_PAD
+        cmp HvcString,y
+        bne InfoBad
+        iny
+        cpy #14
+        bne InfoString
+        CyclePad STR_END_PAD
         rts
+ReadInfo:                               ; the ten Disk ID bytes against ($00)
+        ldx #$01
+        jsr BeginBlock
+        jsr InfoHead
+        ldy #$00
+        nop                             ; the first compared byte's wait is reached 10 cycles behind the string
+InfoCmp:
+        jsr GetByte                     ; X = A = the byte
+        lda ($00),y
+        cmp #$FF
+        beq InfoSkip
+        sta T_CMP
+        cpx T_CMP
+        beq InfoMatch
+        lda IdErrors,y
+        jmp Fail
+InfoMatch:
+        CyclePad CMP_PAD                ; a compared byte is read-to-wait 70, a skipped one as IdPad and IdSkip give
+IdNext:                                 ; plain labels in ReadInfo: IdSkip comes back here from another segment
+        iny
+        cpy #10
+        bne InfoCmp
+        beq InfoTail
+InfoSkip:
+        jmp IdSkip
+        .res 5                          ; what follows keeps its address
+InfoDrop:
+        jsr GetByte
+        iny
+        cpy #10
+        bne InfoDrop
+        beq InfoTail
+InfoCopy:
+        lda #10
+        pha                             ; the count waits on the stack (the transfer returns X = the byte)
+InfoByte:
+        jsr GetByte
+        jsr PutDest
+        tsx
+        dec $0101,x
+        bne InfoByte
+        pla
+InfoTail:
+        jsr GetByte
+        sta T_BOOT
+        ldy #30
+InfoLast:
+        jsr GetByte
+        dey
+        bne InfoLast
+        CyclePad LAST_INFO_PAD
+        jmp EndBlock
+InfoBad:
+        lda #$21
+        jmp Fail
+
 ; The block end: the first CRC byte comes 171 cycles after the last data byte (no pad), is followed by the end-of-head test (error $28) and the $FD write; the second comes 217 after
-; (the 46-cycle check between them), then the CRC result (error $27), $2D with the gate down, a read of $4032, and the next block's 5 ms wait in BeginBlock. It sits in the gap behind SkipFiles.
+; (the 46-cycle check between them), then the CRC verdict (error $27), $2D with the gate down, a read of $4032, and the next block's 5 ms wait in BeginBlock. It sits in a gap behind a pinned entry.
 EndBlock:
         jsr GetByte                     ; CRC byte 1
         lda FDS_STATUS
@@ -237,72 +337,12 @@ EndBlock:
 @bad:   lda #$27
         jmp Fail
 
-; The info block: the string, the ten Disk ID bytes against ($00) ($FF skips one) or copied to ($00) or dropped (T_LOADED bits 7 and 6), the boot read file code to $05.
-ReadInfo:
-        ldx #$01
-        jsr BeginBlock
-        ldy #$00
-@h:     jsr GetByte
-        CyclePad STR_PAD
-        cmp HvcString,y
-        bne @bad
-        iny
-        cpy #14
-        bne @h
-        CyclePad STR_END_PAD
-        ldy #$00
-        bit T_MODE
-        bmi @copy
-        bvs @drop
-@cmp:   jsr GetByte                     ; X = A = the byte
-        lda ($00),y
-        cmp #$FF
-        beq @skp
-        sta T_CMP
-        cpx T_CMP
-        beq @nx0
-        lda IdErrors,y
-        jmp Fail
-@nx0:   CyclePad CMP_PAD                ; a compared byte is read-to-wait 70, a skipped one 95 to 99 (IdPad)
-@nx:    iny
-        cpy #10
-        bne @cmp
-        beq @tail
-@skp:   ldx IdPad,y
-@p:     dex
-        bne @p
-        beq @nx
-@drop:  jsr GetByte
-        iny
-        cpy #10
-        bne @drop
-        beq @tail
-@copy:  lda #10
-        pha                             ; the count waits on the stack (the transfer returns X = the byte)
-@cp:    jsr GetByte
-        jsr PutDest
-        tsx
-        dec $0101,x
-        bne @cp
-        pla
-@tail:  jsr GetByte
-        sta T_BOOT
-        ldy #30
-@s:     jsr GetByte
-        dey
-        bne @s
-        CyclePad LAST_INFO_PAD
-        jmp EndBlock
-@bad:   lda #$21
-        jmp Fail
-
-VMark:  .byte $40                       ; BIT on it sets V
 HvcString:
         .byte "*NINTENDO-HVC*"
 IdErrors:
         .byte $04, $05, $05, $05, $05, $06, $07, $08, $09, $10
-IdPad:                                  ; the loop count of the skipped Disk ID bytes' pad (5 * n - 1 cycles): the read-to-wait the compare gives each byte
-        .byte 5, 6, 6, 6, 8, 8, 8, 8, 8, 7
+IdPad:                                  ; the pad of each skipped Disk ID byte, for IdSkip: the loop turns in bits 7-2, extra cycles in bits 1-0
+        .byte 14, 13, 13, 13, 16, 16, 16, 16, 16, 15
 
 ReadCount:                              ; the file amount block: $06
         ldx #$02
@@ -312,29 +352,18 @@ ReadCount:                              ; the file amount block: $06
         CyclePad COUNT_PAD
         jmp EndBlock
 
-; A file header: ID to $07 (and, copying, the ID and name to ($00)), the load address to $0A/$0B, the size to $0C/$0D, the type to $0F.
-; The cadence of the name is eight bytes through the skip handler (selector 8: it reads and drops them, about 187 cycles apart), and a $4025 write comes before each of the four
-; fields (GetField: the write restarts the byte timer, so those reads come about 239 cycles apart). Copying (GetDiskInfo) keeps the name, so it reads it byte by byte.
+BootDiskId:
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $00, $00, $FF, $FF
+BootList:
+        .byte $FF
+
+; ---- behind $E68F (WaitBlock, loop.s, stands at its start) ----
+        .segment "WaitBlock"
 ReadHeader:
         ldx #$03
         jsr BeginBlock
-        CyclePad HDR_ID_PAD
-        jsr GetByte                     ; the file number
-        jsr GetByte
-        sta T_ID
-        bit T_MODE
-        bpl @skip
-        jsr PutDest
-        lda #8
-        pha
-@n:     jsr GetByte
-        jsr PutDest
-        tsx
-        dec $0101,x
-        bne @n
-        pla
-        jmp @f
-@skip:  CyclePad NAME_PAD
+        jsr HeaderHead
+        CyclePad NAME_PAD
         lda #8
         sta SEL_IRQ                     ; the skip handler takes eight bytes and leaves the selector at 0
         ldx #$40
@@ -342,7 +371,8 @@ ReadHeader:
 @w:     lda SEL_IRQ
         bne @w
         stx SEL_IRQ
-@f:     jsr GetField
+HeaderFields:
+        jsr GetField
         sta T_DEST
         jsr GetField
         sta T_DEST+1
@@ -352,8 +382,8 @@ ReadHeader:
         sta T_SIZE+1
         CyclePad TYPE_WAIT_PAD
         jsr GetByte
-        sta T_TYPE
-        CyclePad TYPE_PAD
+        tay                             ; the type, returned in Y: the block's end and the next block's start both keep Y
+        CyclePad 4
         jmp EndBlock
 
 GetField:                               ; the next field byte, the $4025 write first (the same value: the shadow); FIELD_PAD puts the write 69 cycles after the read before
@@ -363,10 +393,42 @@ GetField:                               ; the next field byte, the $4025 write f
         cli                             ; the wait inline: the read-to-wait is 3 cycles shorter than through GetByte, the write stays where it was
 @w:     jmp @w
 
-BootDiskId:
-        .byte $FF, $FF, $FF, $FF, $FF, $FF, $00, $00, $FF, $FF
-BootList:
-        .byte $FF
+; The hold after the first boot's load: two counters, one CounterLogic call a frame. The first counts a frame each and reloads 9 after it passes 0;
+; the second (counted on that reload, with every counter in between) starts at $20 and ends the hold at 0: HANDOFF_FRAMES frames in all. The display is on, NMIs are off between frames.
+BootHold:
+        lda #HOLD_C1_START
+        sta HOLD_C1
+        lda #$20
+        sta HOLD_C2
+        lda #$B0
+        sta HOLD_Z83                    ; the counters the hold carries: they run out at frames 177, 2 and 13, and set the cost of a frame
+        lda #$01
+        sta HOLD_Z84
+        lda #$0C
+        sta HOLD_Z92
+        lda #$44
+        sta HOLD_ZA1
+        lda #$2A
+        sta HOLD_ZB1
+@idle:  jsr VINTWait                    ; A, X and Y are kept; NMIs are off again after each
+        jsr SetScroll                   ; the scroll, the picture on, the scroll ramp (+2 a frame, its store skipped once it would reach $B0), then the two-counter logic
+        lda ZP_PPUMASK
+        sta PPUMASK
+        lda HOLD_RAMP
+        clc
+        adc #$02
+        cmp #$B0
+        bcs @noramp
+        sta HOLD_RAMP
+@noramp:
+        CyclePad HOLD_PAD
+        ldx #HOLD_C1
+        lda #$9F
+        ldy #$BF
+        jsr CounterLogic
+        lda a:HOLD_C2                   ; absolute: 4 cycles (the final frame's work is part of the 1,238 cycles from the last NMI to the display off: PHASE_D1_X counts it out)
+        bne @idle
+        rts
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------
 ; The engine and the bodies
@@ -395,30 +457,36 @@ BootList:
 Fail:
         clc
 FailKeepC:                              ; the same with the carry as the caller left it (a wrong block ID leaves "the byte was above the one wanted")
-        sta T_MODE                      ; the code waits in a temporary: the registers stay the caller's
+        tax                             ; the code waits in X, which DrvStop keeps
+        nop
         jsr DrvStop
+Unwind:                                 ; X = the code
+        txa
         ldx T_SP
         txs
         cli
         bit VMark
-        lda T_MODE
+        nop
         tax
         rts
 
-DrvStop:                                ; motor stopped, scan off, read mode: this also rewinds the drive models
-        lda ZP_4025
+DrvStop:                                ; motor stopped, scan off, read mode: this also rewinds the drive models. Two writes, the motor bit set and then clear;
+        lda ZP_4025                     ; the shadow keeps the first ($2F, or $27 with the other arrangement): what a program reads after a disk call
         and #$08
-        ora #CTL_IDLE
+        ora #CTL_IDLE|$01
         sta ZP_4025
-        sta FDS_CONTROL
-        rts
+        jmp DrvStopWrites
+        .res 1                          ; what follows keeps its address
 
 ; A game-called call that reaches the disk repeats the whole motor start: the pre-sequence (512 ms idle, $27 then $25, 150 ms, the battery check),
 ; DrvCore (the rewind, the second motor start, the ready wait), then 197 ms and 70 ms. About 55.85 frames pass before the first block. The first boot does the same
 ; with its own pad before (BootLoadFiles) and the two waits in LoadPass, so it enters below DrvPre.
+DrvStart0:                              ; DrvStart with the call's fixed lead-in
+        PadN 6
 DrvStart:
         jsr DrvPre
         jsr DrvCore
+SpinWait:                               ; after the ready wait: 197 ms, then 70 ms
         ldy #197
         jsr Delayms
         ldy #70
@@ -452,15 +520,18 @@ DrvPre:
         lda FDS_EXTIN
         rts
 
+DrvCore0:                               ; DrvCore with the same lead-in
+        PadN 6
 DrvCore:                                ; checks the disk and the power, rewinds, starts the motor and waits until the drive is ready
         lda #$00
         sta FDS_TIMER_CTRL
-        sta T_BLK
+        sta a:T_BLK
         lda #$83
         sta FDS_IOENABLE
         lda FDS_DRIVE
         lsr
         bcc @in
+        dec a:T_BLK                     ; $FF, no block's code: no disk found on entry, before any wait (MayRetry)
 @no:    lda #$01
         jmp Fail
 @in:    lda ZP_4025
@@ -495,20 +566,16 @@ BeginBlock:
         ora #CTL_SCAN                   ; the gate of the block before comes down here (a write waits in that gap with it up)
         sta ZP_4025
         sta FDS_CONTROL
-        lda T_BLK                       ; the wait before the code byte is 5 ms less what the code between the CRC bytes and here costs (the next block's first byte
-        asl                             ; comes 9,285 cycles after the info block's second CRC byte, 9,284 after the file amount block's, 9,273 after a header's, 9,288 after data)
-        asl
-        stx T_BLK
-        clc
-        adc T_BLK
-        sta T_TRIM
         txa
         pha                             ; the ID wanted waits on the stack: the transfer returns X = the byte, so no loader holds X over a wait
         tya
         pha                             ; Y is the caller's
+        jsr TrimIndex                   ; $07 takes the code wanted; A = the trim's index
+        pha                             ; it waits on the stack
         ldy #4
         jsr Delayms                     ; 4 ms with the gate down before every block start, the rest below
-        ldx T_TRIM
+        pla
+        tax
         lda TrimB-1,x
         pha
         lda TrimA-1,x
@@ -546,12 +613,13 @@ BeginBlock:
         tax
         lda BlockErrors,x               ; the table keeps the carry
         jmp FailKeepC
+
 BlockErrors:
         .byte $00, $22, $23, $24, $25
 TrimA:                                  ; the 9-cycle and the 5-cycle turns of the wait's rest, by (block before) * 4 + the block's code
-        .byte 193, 193, 193, 193, 193, 190, 193, 193, 193, 193, 192, 193, 193, 193, 193, 184, 193, 193, 190, 193
-TrimB:
-        .byte 3, 3, 3, 3, 3, 8, 3, 3, 3, 3, 3, 3, 3, 3, 3, 7, 3, 3, 6, 3
+        .byte 188, 193, 193, 193, 193, 189, 186, 193, 193, 193, 189, 193, 193, 193, 193, 181, 193, 193, 187, 193
+TrimB:                                  ; a header's and a data block's entries (7, 11, 16, 19) also pay for what finds the block before and keeps a file's type
+        .byte 8, 2, 2, 2, 2, 6, 3, 2, 2, 2, 3, 2, 2, 2, 2, 7, 2, 2, 6, 2
 
 PutDest:                                ; A to ($00), then ($00) moves on; Y is lost
         ldy #$00
@@ -561,19 +629,8 @@ PutDest:                                ; A to ($00), then ($00) moves on; Y is 
         inc $01
 @r:     rts
 
-SizePrep:                               ; the size as a loop count (pages with a partial one counted): carry set if there is nothing to read
-        lda T_SIZE
-        ora T_SIZE+1
-        beq @none
-        lda T_SIZE
-        beq @ok
-        inc T_SIZE+1
-@ok:    clc
-        rts
-@none:  sec
-        rts
-
 SkipData:
+        CyclePad 4                      ; every data block starts 8 cycles after its header ends, this one by way of its caller's 4
         ldx #$04
         jsr BeginBlock
         ldy #SKIP_Y                     ; what an interrupted skip leaves in Y (a game that bypasses the licence screen reads it)
@@ -588,19 +645,21 @@ SkipData:
 
 ; A file's data: to CPU RAM, to the PPU, or read and dropped (below $2000 outside the RAM window, or past the end of the address space).
 LoadData:
+        ldy a:SEL_IRQ                   ; the file's type, left there by LoadPass: the block start takes the selector over
         ldx #$04
         jsr BeginBlock
         lda T_DEST
         clc
         adc T_SIZE
         lda T_DEST+1
+        tax                             ; X keeps the high byte: the type below is an absolute read, a cycle more, and cpx and stx give the cycles back
         adc T_SIZE+1
         bcs @dummy
-        lda T_TYPE
+        cpy #$00
         bne @ppu
-        lda T_DEST+1
-        cmp #$02                        ; below page 2 nothing is stored (page zero and the stack); from there the address is stored to as it is, so the RAM mirrors answer
-        bcc @dummy
+        txa                             ; page zero and the stack are never stored to, through no mirror of theirs (pages $00, $01, $08, $09, $10, $11,
+        and #$E6                        ; $18, $19); any other address is stored to as it is, so the RAM mirrors answer
+        beq @dummy
 @cpu:   jsr SizePrep
         bcs @end
         ldy #$00
@@ -616,15 +675,15 @@ LoadData:
         dec T_SIZE+1
         bne @c
         jmp @end
-@ppu:   lda ZP_PPUMASK                  ; a data block for the PPU turns the display off
+@ppu:   nop                             ; the taken branch's two cycles, as the RAM path has
+        lda ZP_PPUMASK                  ; a data block for the PPU turns the display off
         and #$E7
         sta ZP_PPUMASK
         sta PPUMASK
         jsr SizePrep
         bcs @end
         lda PPUSTAT
-        lda T_DEST+1
-        sta PPUADDR
+        stx PPUADDR
         lda T_DEST
         sta PPUADDR
 @p:     jsr GetByte
@@ -649,13 +708,12 @@ LoadData:
 LoadPass:
         tsx
         stx T_SP
-        lda #$00
-        sta T_MODE
-        jsr DrvCore
+        jsr DrvCore0
         lda T_TRY
         cmp #$03
         bcc LoadBody
-        dec T_TRY                       ; the first boot's first pass only: 197 ms, then 70 ms, after the ready loop
+        dec T_TRY                       ; a first pass: 197 ms, then 70 ms, after the ready loop
+LoadWait:
         ldy #197
         jsr Delayms
         ldy #70
@@ -666,7 +724,8 @@ LoadBody:
 @f:     lda T_COUNT
         beq @d
         jsr ReadHeader
-        jsr FileMatchTest
+        sty a:SEL_IRQ                   ; the type waits in the BIOS's own selector (restored at the end of the call): no byte interrupt is up between blocks
+        jsr MatchId
         lda T_MATCH
         bne @skip
         jsr LoadData
@@ -675,8 +734,7 @@ LoadBody:
 @skip:  jsr SkipData
         dec T_COUNT
         jmp @f
-@d:     jsr DrvStop
-        lda #$00
+@d:     lda #$00                        ; the motor still runs: the caller stops it
         rts
 
 ; ($00) = the Disk ID, ($02) = the file list: two attempts, $0101 kept, A = error, Y = files loaded.
@@ -684,23 +742,29 @@ LoadCore:
         jsr DrvPre
         ldx #$03                        ; the game's first pass is the first boot's: the pre-sequence above, then the ready wait and the 197 ms and 70 ms
 LoadCoreX:                              ; X = the attempts (the first boot enters with 3: its first pass makes the waits and counts down to 2)
-        lda SEL_IRQ
-        pha
         stx T_TRY
+        jsr SaveScratch                 ; SEL_IRQ and $0104-$0106: a disk call leaves them as they were
+        nop
         lda #$00
         sta T_LOADED
-LoadRetry:
         jsr LoadPass
-        beq @good
-        dec T_TRY
-        bne LoadRetry
-        beq @ok                         ; both passes failed: the carry is the last error's
-@good:  clc
-@ok:    tax
-        pla
-        sta SEL_IRQ
+        beq LoadGood
+        jmp LoadSecond
+        .res 3                          ; what follows keeps its address
+LoadGood:
+        clc
+LoadDone:                               ; also both attempts failed: the carry is the last error's
         ldy T_LOADED
+
+; The end of a public disk call: A = the code, the four saved bytes on the stack top, the carry and Y as they go back to the caller. The last pass left the
+; motor running; the bytes go back, then the drive stops, so that the return comes 39 to 42 cycles after the last $4025 write. X = A = the code, V set, I clear.
+CallEnd:
+        tax
+        PutBack
         cli
+        jsr DrvLast
+        Level04
+        CyclePad 3
         bit VMark
         txa
         rts
@@ -711,71 +775,31 @@ LoadFilesBody:
 
 
 ; ---- file amounts ----
-GetCountRaw:                            ; $06 = the file count
-        lda #$00
-        sta T_MODE
-        jsr DrvStart
-        jsr ReadInfo
-        jsr ReadCount
-        jmp DrvStop
-
-WriteCountRaw:                          ; A = the new count: the disk is checked against ($00) and the file amount block is rewritten (inside a session: the core start)
-        sta $0D
-        sta T_COUNT
-        lda #$00
-        sta T_MODE
-        jsr DrvCore
-        jmp WriteCountBody
-
-WriteCountFull:                         ; the same as the call that starts the session (SetFileCount, SetFileCount1): the whole motor start
-        sta $0D
-        sta T_COUNT
-        lda #$00
-        sta T_MODE
-        jsr DrvStart
-WriteCountBody:
-        jsr CheckProtect
-        jsr ReadInfo
-        lda #$02
-        jsr WBegin
-        lda $0D
-        jsr PutW
-        jsr WEnd
-        jsr WStop
-        jsr DrvStop
-        lda #$00
-        rts
-
-CheckProtect:
-        lda FDS_DRIVE
-        and #$04
-        beq @ok
-        lda #$03
-        jmp Fail
-@ok:    rts
-
 ; The public count calls: the pointer, $0101 kept; the pass's return is A = error.
         .macro CountCall pass
         sta $0C
         jsr FetchDirectPtr
-        lda SEL_IRQ
-        pha
+        jsr SaveScratch
+        nop
         jsr pass
-        tax
-        pla
-        sta SEL_IRQ
-        ClearCarryRet
-        cpx #$31
-        bne @n
+        jmp CountEnd
+        .endmacro
+; A code other than the count check's $31 ends like any call (every such code is below it: the compare leaves the carry clear); $31 leaves all flags clear.
+CountEnd:
+        cmp #$31
+        beq @f
+        jmp CallEnd
+@f:     tax
+        PutBack
         ldy #CNT_ERR_Y
+        cli
+        jsr DrvLast
+        Level04
         lda #CNT_ERR_P
         pha
         txa
         plp
         rts
-@n:     txa
-        rts
-        .endmacro
 
 CheckFileCountBody:
         CountCall CheckPass
@@ -786,113 +810,139 @@ SetFileCount1Body:
 SetFileCountBody:
         CountCall SetPass
 
+; The count calls: a read pass (CheckFileCount, AdjustFileCount) and a count write pass. PassEnd leaves the stack level a program sees at $04 at the call's own,
+; whichever pass ran last.
 CheckPass:                              ; the count becomes $0C, which may not exceed the old one
-        tsx
-        stx T_SP
         lda #$FF
         sta T_MATCH
-        jsr GetCountRaw
+        Twice GetCountRaw
+        bne PassEnd
         lda T_COUNT
         cmp $0C
-        bcc @e
+        bcc CountShort
         lda $0C
-        jmp WriteCountRaw
-@e:     lda #$31
-        jmp Fail
+        jmp PutCountTwice
 
 AdjustPass:                             ; the count falls by $0C
-        tsx
-        stx T_SP
         lda #$00
         sta T_MATCH                     ; $09 cleared by these three
-        jsr GetCountRaw
+        Twice GetCountRaw
+        bne PassEnd
         lda T_COUNT
         sec
         sbc $0C
-        bcc @e
-        jmp WriteCountRaw
-@e:     lda #$31
-        jmp Fail
+        bcc CountShort
+        jmp PutCountTwice
+
+SetPass:
+        lda #$00
+        sta T_MATCH                     ; $09 cleared by these three
+        lda $0C
+        jmp PutCountTwice
 
 Set1Pass:                               ; the count becomes $0C + 1
-        tsx
-        stx T_SP
         lda #$00
         sta T_MATCH                     ; $09 cleared by these three
         lda $0C
         clc
         adc #$01
-        jmp WriteCountFull
-
-SetPass:
+PutCountTwice:                          ; A = the new count
+        sta $0D
+        sta T_COUNT
+        jsr PutCountPass                ; Twice, with the way out of a write that took
+        beq CountDone
+        jsr MayRetry
+        bcc PassEnd
+        jsr PutCountPass
+        beq CountDone
+PassEnd:
         tsx
         stx T_SP
-        lda #$00
-        sta T_MATCH                     ; $09 cleared by these three
-        lda $0C
-        jmp WriteCountFull
+        rts
 
-GetNumFilesBody:
+; A count call whose write took ends here: the drive stops 974 cycles after the block's CRC enable and the return comes 40 cycles later, so most of what
+; CallEnd does after its stop is done before this one. Counted to the cycle.
+CountDone:
+        pla                             ; the pass's return address: the call ends here
+        pla
+        PadN 22
+        clc
+        bit VMark
+        lda a:ZP_4025                   ; absolute: the write lands on its cycle
+        and #$08                        ; the shadow holds the write path's value here
+        ora #$27                        ; $2F, or $27 with the other arrangement
+        sta FDS_CONTROL
+        sta ZP_4025
+        pla
+        sta SEL_IRQ
         tsx
-        stx T_SP
-        lda #MODE_SKIP
-        sta T_MODE
-        jsr DrvCore
-        jsr ReadInfo
-        jsr ReadCount
-        jsr DrvStop
-        ClearCarryRet
+        dex
+        dex
+        dex
+        stx T_SP                        ; $04 = the caller's S - 5
+        cli
+        nop
         lda #$00
         tax
         rts
 
+CountShort:
+        lda #$31
+        tsx
+        stx T_SP
+        jmp Fail
+
 ; ---- GetDiskInfo: the Disk ID, the count, per file its ID and name, then the size (big-endian): the sum of the file sizes plus 261 a file ----
 GetDiskInfoBody:
         jsr FetchDirectPtr
+        jsr SaveScratch
+        nop
         lda $01
         pha                             ; the buffer's address comes back in $00/$01, an error or not
         lda $00
         pha
-        lda SEL_IRQ
-        pha
         jsr InfoPass
         beq @good
-        tay                             ; an error code is also left in Y
+        jsr MayRetry
+        bcc @bad
+        tsx
+        lda $0101,x                     ; the pass moves the buffer's address: back to its start
+        sta $00
+        lda $0102,x
+        sta $01
+        jsr InfoPass
+        beq @good
+@bad:   tay                             ; an error code is also left in Y
         tax
         bne @fin
 @good:  clc
         tax
 @fin:   pla
-        sta SEL_IRQ
-        pla
         sta $00
         pla
         sta $01
-        cli
-        bit VMark
         txa
-        rts
+        jmp CallEnd
 
 InfoPass:
         tsx
         stx T_SP
         lda #$FF
         sta T_MATCH
-        lda #MODE_COPY
-        sta T_MODE
+        PadN 6
         lda #$00
         sta $02
         sta $03
         jsr DrvStart
-        jsr ReadInfo
+        jsr ReadInfoCopy
         jsr ReadCount
         lda T_COUNT
         jsr PutDest
 @f:     lda T_COUNT
         beq @d
-        lda #MODE_COPY
-        sta T_MODE
-        jsr ReadHeader
+        PadN 6
+        jsr ReadHeaderCopy
+        CyclePad 4
         lda $02
         clc
         adc T_SIZE
@@ -914,7 +964,6 @@ InfoPass:
         jsr PutDest
         lda $02
         jsr PutDest
-        jsr DrvStop
         ldy #$02                        ; the two size bytes are written: Y is left at 2
         lda #$00
         rts
@@ -941,6 +990,18 @@ WaitTick:                               ; carry set when the flag came (reading 
         sec
         rts
 
+SizePrep:                               ; the size as a loop count (pages with a partial one counted): carry set if there is nothing to read
+        lda T_SIZE
+        ora T_SIZE+1
+        beq @none
+        lda T_SIZE
+        beq @ok
+        inc T_SIZE+1
+@ok:    clc
+        rts
+@none:  sec
+        rts
+
 WGate:                                  ; write mode, gate down
         lda ZP_4025
         and #$08
@@ -948,20 +1009,14 @@ WGate:                                  ; write mode, gate down
         sta FDS_CONTROL
         rts
 
-; A = the block ID. WCTL keeps the $4025 value for the re-arm after each byte.
+; A = the block ID. The $4025 shadow keeps the write value for the re-arm after each byte.
 WBegin:
         sei
         pha
         jsr WGate
-        ldy #10
-        jsr Delayms                     ; 17,911 cycles
-        lda #$00
-        sta FDS_WRITEDATA
-        lda ZP_4025
-        and #$08
-        ora #CTL_WRITE|$C0
-        sta FDS_CONTROL
-        sta WCTL
+        jmp GateUp                      ; 10 ms of gap, then the gate up and, 33 cycles later, the byte IRQ
+        .res 17                         ; what follows keeps its address
+WArmed:
         lda #$80
         jsr PutW                        ; the first byte interrupt: the start mark
         pla
@@ -970,18 +1025,19 @@ WBegin:
 PutW:
         pha
 @w:     lda FDS_STATUS
-        and #$82
+        and #$02
         beq @w
         pla
         sta FDS_WRITEDATA
-        lda WCTL
+        lda a:ZP_4025
         sta FDS_CONTROL
         rts
 
-; After the last byte: its tick, then the CRC gate for two ticks, then the gate down in write mode (the next block's gap, or WStop).
+; After the last byte: its tick, then the CRC gate for two ticks, then read mode, 915 cycles after the CRC enable, gate down. Write mode comes back only with the
+; next block's WBegin. Z is set at return (PutCountPass's success).
 WEnd:
-        jsr WaitTick
-        lda WCTL
+        jsr WaitTickCrc                 ; the CRC enable comes 20 cycles after the flag's wait, at the place in the byte time the gap's figures count from
+        lda a:ZP_4025
         ora #CTL_CRC
         sta FDS_CONTROL
         ldx #178                        ; 890 cycles: the drive writes the two CRC bytes without a flag
@@ -992,15 +1048,12 @@ WEnd:
         beq @ok
         lda #$30                        ; the drive was not ready at the end of the block
         jmp Fail
-@ok:    jmp WGate
-
-WStop:
-        lda ZP_4025
+@ok:    CyclePad 3
+        lda a:ZP_4025                   ; absolute: the write lands on its cycle
         and #$08
         ora #CTL_SCAN
         sta FDS_CONTROL
-        lda FDS_STATUS
-        cli
+        ldx #$00
         rts
 
 ; The file header block from the structure at ($02): ID, name, load address, size, type (14 bytes), after the file number $08.
@@ -1036,8 +1089,29 @@ SourceSetup:
         sta T_ID
         rts
 
-WriteData:
+        .segment "UploadObject"         ; free space: what HIGH holds keeps its address
+IdSkip:                                 ; a skipped Disk ID byte: 20 + 5 cycles a turn + 1 for bit 0 + 2 for bit 1, the JMPs here and back included
+        lda IdPad,y
+        lsr
+        bcs @b0
+@b0:    lsr
+        bcc @b1
+        bcs @b1
+@b1:    tax
+@p:     dex
+        bne @p
+        jmp IdNext
+DataSetup:                              ; the block after a written header: write mode and then the write gate at fixed cycle counts after the header's CRC enable,
+        PadN 15                         ; by where the data comes from (CPU memory or the PPU)
         jsr SourceSetup
+        lda T_ID
+        beq @cpu
+        PadN 46
+@cpu:   rts
+        .segment "HIGH"
+
+WriteData:
+        jsr DataSetup                   ; WriteHeader has just written the block before
         lda #$04
         jsr WBegin
         jsr SizePrep
@@ -1067,16 +1141,20 @@ WriteData:
         bne @r
         dec T_SIZE+1
         bne @r
-@e:     jsr WEnd
-        jmp WStop
+@e:     jmp WEnd
 
 ; Read the file back against the structure: the number, the header fields and every data byte.
 VerifyPass:
-        lda #$00
-        sta T_MODE
-        jsr DrvCore
-        jsr ReadInfo
-        jsr ReadCount
+        tsx
+        stx T_SP
+        jsr DrvStart0
+        lda T_TRY
+        clc
+        adc #$01
+        sta $0D
+        sta T_COUNT
+        jsr WriteCountBody              ; the motor keeps running: the files are read on from the count
+        jsr WReading
         lda T_TRY
         sta T_COUNT
         jsr SkipFiles
@@ -1094,8 +1172,14 @@ VerifyPass:
         bne @h
         jsr EndBlock
         jsr SourceSetup
+        lda T_ID                        ; the source type, kept over the block start, which takes $07
+        pha
+        nop                             ; 8 cycles from a header to its data block's start, as everywhere
         ldx #$04
         jsr BeginBlock
+        pla
+        sta T_ID
+        nop                             ; the first data byte's wait is reached at the phase it is tuned to
         jsr SizePrep
         bcs @e
         lda T_ID
@@ -1128,7 +1212,6 @@ VerifyPass:
         dec T_SIZE+1
         bne @r
 @e:     jsr EndBlock
-        jsr DrvStop
         lda #$00
         rts
 @bad:   lda #$26
@@ -1139,64 +1222,46 @@ WriteFileBody:
         sta T_TRY
         sta T_LOADED                    ; the file number (or $FF) stays in $0E
         FetchTwoPointers
-        lda SEL_IRQ
-        pha
+        jsr DrvPre                      ; the first drive write comes this soon after the entry
+        jsr SaveScratch
+        ldy #$00                        ; SaveScratch loses Y: a call that fails before its pass moves Y returns 0 there
         lda T_TRY
-        pha
+        pha                             ; a byte under the passes: a program sees the stack level at $04
         jsr WritePass
-        tax
+        beq @verify
+        jsr MayRetry
+        bcc @end
+        lda T_LOADED
+        sta T_TRY                       ; an append reads the count again
+        jsr DrvPre                      ; the write pass's whole motor start
+        jsr WritePass
+        bne @end
+@verify:
+        Twice VerifyPass
+        beq @end
+        jsr MayRetry
+        bcc @end
+        sta T_MATCH                     ; both verify attempts failed: the old count goes back, which hides the file
         pla
-        sta T_MATCH
-        pla
-        sta SEL_IRQ
-        cpx #$26
-        bne @r
-        lda T_MATCH
-        cmp #$FF
-        bne @r
-        lda T_TRY                       ; an appended file that does not verify is hidden again
-        tsx
-        stx T_SP
-        jsr WriteCountRaw
-        ldx #$26
-@r:     jmp WriteTail
-
-; The success exit leaves the file number in $06 and $FF in $09, with the usual clean flags.
-WriteTail:
-        txa
-        bne @e
         lda T_TRY
+        sta $0D
         sta T_COUNT
-        lda #$FF
+        jsr PutCountPass                ; one attempt
+        bne @h                          ; the write-back failed too: its own error stands
+        ldx T_MATCH
+@h:     lda T_LOADED
         sta T_MATCH
-        lda #$00
-        ClearCarryRet
-@e:     rts
-
-WritePass:
-        tsx
-        stx T_SP
-        lda #$00
-        sta T_MODE
-        jsr DrvStart
-        jsr CheckProtect
-        jsr ReadInfo
-        jsr ReadCount
-        lda T_TRY
         cmp #$FF
-        bne @pos
-        lda T_COUNT
-        sta T_TRY
-@pos:   lda T_TRY
-        sta T_COUNT
-        jsr SkipFiles
-        jsr WriteHeader
-        jsr WriteData
-        jsr DrvStop
-        lda T_TRY
-        clc
-        adc #$01
-        pha
-        jsr WriteCountRaw
+        beq @hidden
+        jmp WriteDone
+@hidden:
+        jmp HiddenEnd
+@end:   tax
         pla
-        jmp VerifyPass
+        lda T_LOADED
+        sta T_MATCH
+        jmp WriteDone
+
+; The boot code follows and keeps its address: which of its branches cross a page sets the cycle of the hand-off.
+        .res 10, $FF
+        .assert * = $FAA1, lderror, "disk.s outgrew the room in front of the boot code"

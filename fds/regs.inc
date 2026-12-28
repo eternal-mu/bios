@@ -57,7 +57,9 @@ GAME_NMI3       = $DFFA
 GAME_RESET      = $DFFC
 GAME_IRQ        = $DFFE
 
-; ---- the disk routines' temporaries ($00-$0F belong to the BIOS) ----
+; ---- the disk routines' temporaries ----
+; A disk call may use $00-$0E, the stack below its caller's and the BIOS's own control bytes, and nothing else: a program keeps its parameter blocks anywhere
+; else, the stack page from $0104 up included, and they are read while the call runs, so a byte borrowed there and put back is not enough.
 T_PTR0          = $00           ; 2: the Disk ID pointer (or the destination of GetDiskInfo); FetchDirectPtr's output
 T_PTR1          = $02           ; 2: the file list pointer (or the file header of a write)
 T_SP            = $04           ; stack pointer saved at the entry of a disk call: an error unwinds to it
@@ -68,10 +70,7 @@ T_TRY           = $08           ; attempts left
 T_MATCH         = $09           ; FileMatchTest's result: 0 matched, $FF no
 T_DEST          = $0A           ; 2: the load address
 T_SIZE          = $0C           ; 2: the file size
-T_MODE          = $0F           ; the info and header routines' mode (shares the byte of T_TYPE, which the header routine sets last)
-WCTL            = $0F           ; the write path's $4025 value (the info and header routines are not running then)
 T_LOADED        = $0E           ; files matched so far (Y at return)
-T_TYPE          = $0F           ; the file's type
 
 ; ---- $4025 values (bit 5 is always 1; bit 3, the nametable arrangement, comes from ZP_4025) ----
 CTL_IDLE        = $26           ; motor stopped, not scanning, read mode: also rewinds both emulators' drive models
@@ -103,10 +102,10 @@ FIELD_PAD = 28                  ; cycles before the $4025 write of a header fiel
 FE_LOAD = $0E                   ; the PPUMASK mirror while the boot files load (the boot screen has the background on); the cold path puts $06 back before the hand-off
 PHASE_CYCLES = 3
 ; The hand-off phase: the display goes off PHASE_D1 = 5 * PHASE_D1_X + 1 = 1,166 cycles after the last VINTWait returns and the hand-off follows PHASE_D2 cycles later:
-; (ldy, jsr Delayms: 1,790 * PHASE_D2_Y + 13) + (5 * PHASE_D2_X + 1) = 48,343 + 201 = 48,544. Together 49,710 more than before: 49,844 cycles after the last NMI in all.
+; (ldy, jsr Delayms: 1,790 * PHASE_D2_Y + 13) + (5 * PHASE_D2_X + 1) + 12 for the warm-restart marker = 48,343 + 171 + 12 = 48,526.
 PHASE_D1_X = 1
 PHASE_D2_Y = 27
-PHASE_D2_X = 36
+PHASE_D2_X = 34
 IDLE_MASK = $0E                 ; PPUMASK while the hand-off waits (background on)
 HANDOFF_FRAMES = 323            ; vertical blanks the first boot idles after the load before the hand-off (323 with the title hold at 25 puts the hand-off on a fixed frame)
 HOLD_C1 = $80                   ; the hold's counters: the first reloads 9, the second ($A2, started at $20) counts a step on each reload
@@ -123,18 +122,18 @@ BOOT_PAD_X1 = 255
 BOOT_PAD_X2 = 58
 ID_PAD = 17                     ; read-to-wait of the first byte of a block, the pads below the same table: the documented cadence
 STR_PAD = 14
-STR_END_PAD = 3
+STR_END_PAD = 2
 CMP_PAD = 3
 LAST_INFO_PAD = 3
 COUNT_PAD = 3
 HDR_ID_PAD = 6
 NAME_PAD = 4
 TYPE_WAIT_PAD = 38
-TYPE_PAD = 3
-LOOP_PAD = 27                   ; the data loops' read-to-wait: 87 (PRG) and 77 (PPU) in the documented cadence, 60 and 50 before
-T_CMP = $10
-T_BLK = $11                     ; the block code last read (0 at the start of a pass)
-T_TRIM = $12
+TYPE_PAD = 2
+LOOP_PAD = 27                   ; the data loops' read-to-wait: 87 (PRG) and 77 (PPU) in the documented cadence
+T_CMP = $07                       ; shares T_ID: the info block is read before any header
+T_BLK = $07                       ; shares T_ID too: the block code being read, $FF for no disk found on entry. Read only before a header (BeginBlock);
+                                  ; it is always reached absolute (a:), for its cycle
 BLOCK_PAD = 19                  ; $6D to $ED: 31 cycles between the two writes
 HOLD_PAD = 113                    ; cycles of padding in the hold's frame, to 742 a frame from the NMI's entry to the wait
         .macro CyclePad n
@@ -164,9 +163,55 @@ _padr .set n - (5 * _padk + 1)
         .endif
         .endmacro
 
+; PadA n: n cycles of filler, A and the flags clobbered (n = 0, 2..7, or 8 and up as a counted loop and the rest). No symbols of its own: they would end
+; the cheap-label scope it is used in.
+        .macro PadA n
+        .if n < 8
+        CyclePad n
+        .elseif ((n - 3) .mod 5) = 1
+        lda #((n - 3) / 5 - 1)
+        sec
+:       sbc #$01
+        bne :-
+        CyclePad 6
+        .else
+        lda #((n - 3) / 5)
+        sec
+:       sbc #$01
+        bne :-
+        CyclePad ((n - 3) .mod 5)
+        .endif
+        .endmacro
+
 SKIP_Y = $00
 LOAD_OK_P = $42
 LOAD_ERR_P = $CF
+
+        .macro PutBack          ; the byte SaveScratch pushed goes back: 32 cycles; A lost, the rest and the carry kept
+        pla
+        sta SEL_IRQ
+        CyclePad 24             ; the return's place behind the last drive write
+        .endmacro
+        .macro Level04          ; with the saved byte off again: $04 = the caller's S - 5, from wherever the call ended; X kept, A, N and Z lost (15 cycles)
+        txa
+        tsx
+        dex
+        dex
+        dex
+        stx T_SP
+        tax
+        .endmacro
+
+; Every pass of a disk call has two attempts, each with the whole motor start. The pass returns A = 0 or the code, Z to match; Z set after this: it
+; succeeded. A pass unwinds to its own level on a failure, so it does `tsx / stx T_SP` itself.
+        .macro Twice pass
+        jsr pass
+        beq :+
+        jsr MayRetry
+        bcc :+
+        jsr pass
+:
+        .endmacro
 
 ; What every public disk routine leaves in the flags besides N and Z: carry clear, I clear, V set.
         .macro ClearCarryRet
@@ -176,3 +221,8 @@ LOAD_ERR_P = $CF
         .endmacro
 CNT_ERR_Y = $23
 CNT_ERR_P = $00
+
+; The write gate's place behind what came before it, in cycles of filler.
+WPAD_COUNT = 23                  ; the file amount block, behind the read info block
+WPAD_HEADER = 18                 ; a header behind read blocks
+WPAD_FIRST = 0                   ; a header behind the written file amount block (file number 0)

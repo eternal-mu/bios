@@ -57,6 +57,9 @@ PalTab:
         .byte PAL_GROUND, PAL_GROUND, PAL_GROUND, PAL_GROUND
         .byte PAL_GROUND, PAL_GROUND, PAL_GROUND, PAL_GROUND
 
+BOOT_PAD  = 1090
+BOOT_GAP  = 3
+
 ; Rendering is off: the palette, the pattern tables, the cleared nametable and the attributes.
 InitScreen:
         lda PPUSTAT
@@ -64,11 +67,10 @@ InitScreen:
         sta PPUADDR
         lda #$00
         sta PPUADDR
-        ldx #$00
-@p:     lda PalTab,x
+        ldx #$100 - 32
+@p:     lda PalTab - ($100 - 32),x
         sta PPUDATA
         inx
-        cpx #32
         bne @p
         ; the bar tiles: per profile 16 tiles (one per mask), plane 0 only
         ldx #$00
@@ -83,16 +85,16 @@ InitScreen:
         bcs @mv
         lda MaskTab,x
 @mv:    sta A_MV
-        lda A_PM
+        lda A_PM                        ; eight pixel rows, top bit first: a 1 shifted in behind them ends the loop
+        sec
+        rol
         sta A_RB
-        ldx #$08
-@r:     asl A_RB
-        lda #$00
+@r:     lda #$00
         bcc @z
         lda A_MV
 @z:     sta BUFFER,y
         iny
-        dex
+        asl A_RB
         bne @r
         ldx #$08
         lda #$00
@@ -136,8 +138,6 @@ InitScreen:
 @a:     lda #$23
         sta PPUADDR
         lda AttrTab,x
-        clc
-        adc #$C0
         sta PPUADDR
         inx
         lda AttrTab,x
@@ -149,15 +149,16 @@ InitScreen:
         sta PPUADDR
         lda #<WORD_BASE
         sta PPUADDR
-        ldx #$00
-@w:     txa
-        clc
-        adc #TILE_WORD
-        sta PPUDATA
+        ldx #TILE_WORD
+@w:     stx PPUDATA
         inx
-        cpx #WORD_NTILES
+        cpx #TILE_WORD + WORD_NTILES
         bne @w
+        ; The set-up takes a fixed time: what follows it syncs to NMI, and the hand-off lands on the same cycle.
+        ; The loops above are tight to make room for the routines it calls, the pad takes up the rest, and the gap keeps everything below where it was.
+        PadN BOOT_PAD
         rts
+        .res BOOT_GAP
 
 ; The tile ids of the mark for the frame in A_FRAME: per bar and tile column a mask from the bar's width, the masks of a line OR'ed, then each cell's id into BUFFER.
 ComputeMarks:
@@ -325,7 +326,7 @@ BootTitle:
         lsr
         bcs @out
         jsr ComputeMarks
-        jsr WaitVBlank
+        jsr JingleFrame                 ; WaitVBlank, with the frame's notes of the boot jingle first (jingle.s)
         jsr DrawMarks
         ldx A_WN
         cpx #$04
@@ -422,8 +423,7 @@ ShowMsg:
 
 ; No disk: the prompt stays until one is in the drive (no time-out).
 ShowInsert:
-        lda #$00
-        tax
+        jsr JingleQuiet                 ; jingle.s: a disk taken out during the title stops its sound at once; A = 0, message 0
         jsr ShowMsg
 @w:     lda FDS_DRIVE
         lsr

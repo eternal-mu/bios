@@ -4,6 +4,7 @@
 ;   core.s     reset, hand-off, delays, rendering switches, interrupt entries
 ;   helpers.s  VRAM, OAM, pads, keyboard, random, counters, fills, tileset
 ;   disk.s     the drive engine and the disk calls
+;   loop.s     the entries of a program's own disk code
 ;   boot.s     the boot animation and the prompts (tables from boot_data.inc, generated at build time)
         .setcpu "6502"
         .include "regs.inc"
@@ -11,6 +12,9 @@
         .include "helpers.s"
         .include "disk.s"
         .include "boot.s"
+        .include "gaps.s"
+        .include "loop.s"
+        .include "jingle.s"
 
         .segment "VECTORS"
         .addr NMIEntry, Reset, IrqEntry

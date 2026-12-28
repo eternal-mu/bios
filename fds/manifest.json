@@ -5,15 +5,15 @@
       "file": "disksys.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "030fc59e741670756b25f62b58147127c94611ed3a481389cd0ca1b1784b8ea9",
+      "sha256": "600fc2b91386d9fdb5211b2b3cfa35add92d35f0d1b3a02e3da1ac7961dde243",
       "size": 8192,
-      "sources_sha256": "d492092a3efd924918f4b2810b66a7f3221f920eb0502f2a4c37f023b064b497",
+      "sources_sha256": "d6a7223914f833ee9db99f94cfa54309e87206f22d7d318707bcd629cdf72511",
       "system": "fds"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "d492092a3efd924918f4b2810b66a7f3221f920eb0502f2a4c37f023b064b497",
+  "sources_sha256": "d6a7223914f833ee9db99f94cfa54309e87206f22d7d318707bcd629cdf72511",
   "title": "Famicom Disk System BIOS (6502)",
-  "version": "0.1.16"
+  "version": "0.4.7"
 }

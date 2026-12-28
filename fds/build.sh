@@ -17,6 +17,7 @@ tmp="$(mktemp -d)"
 trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
 python3 -I "$here/gen_layout.py" "$here/fds.cfg" "$here/pins.toml" "$tmp/fds.cfg"
 if [ -f "$here/boot/gen_boot.py" ]; then python3 -I "$here/boot/gen_boot.py" "$tmp/boot_data.inc"; fi
+python3 -I "$root/branding/jingles/src/export.py" fds "$tmp/jingle_data.inc"
 make -s -f "$root/build/6502.mk" PREFIX="$pre" CPU=6502 NAME=disksys SRC="$here/bios.s" CFG="$tmp/fds.cfg" OUT="$tmp" INC="$tmp"
 [ "$(wc -c <"$tmp/disksys.bin" | tr -d " ")" = 8192 ] || { echo "disksys.bin is not 8192 bytes" >&2; exit 1; }
 cp "$tmp/disksys.bin" "$out/disksys.bin"

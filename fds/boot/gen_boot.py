@@ -304,7 +304,7 @@ def render():
     lines += byte_lines("WordRamp", ramp)
     lines += byte_lines("WordTiles", list(wt))
     lines += byte_lines("GlyphTiles", list(gl))
-    lines += byte_lines("AttrTab", [x for a, v in sorted(merged.items()) for x in (a, v)])
+    lines += byte_lines("AttrTab", [x for a, v in sorted(merged.items()) for x in (0xC0 + a, v)])     # low byte of the PPU address $23C0 + a
     lines += byte_lines("MsgAttrTab", [x for a, v in sorted(msg_attr.items()) for x in (a, v)])
     flat = [t for rec in message_records() for t in rec]
     lines += byte_lines("MsgTab", flat, per=MSG_LEN)

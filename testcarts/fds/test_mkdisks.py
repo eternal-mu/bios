@@ -30,6 +30,61 @@ class HandoffDiskTest(unittest.TestCase):
         self.assertEqual(self.img[:5], b"FDS\x1a\x01")
 
 
+class SaveDiskTest(unittest.TestCase):
+    """The save disk of `tools/emuboot/fdssave.py`: the program writes one file and appends one, then reads both back on the next boot."""
+    PARTS = {"probe": b"\xea" * 40, "vecs": bytes(range(10)), "nmien": b"\x80"}
+
+    def setUp(self):
+        side = d.sides_of(mkdisks.save_disk(self.PARTS))[0]
+        self.boot_code = side[0x19]
+        self.files = d.parse_side(side)
+
+    def test_it_is_not_a_comparison_disk(self):
+        self.assertNotIn("save", mkdisks.records.registry())
+
+    def test_the_contents_are_a_boot_file_the_program_writes_from(self):
+        data = [f for f in self.files if f["name"] == "SOURCE"]
+        self.assertEqual((data[0]["addr"], data[0]["data"]), (mkdisks.cases.DATA, mkdisks.save_source()))
+        self.assertLessEqual(data[0]["id"], self.boot_code)
+
+    def test_the_two_new_files_are_not_on_the_disk_yet_and_no_boot_would_load_them(self):
+        ids = [f["id"] for f in self.files]
+        for new in mkdisks.SAVE_FILES:
+            self.assertNotIn(new.id, ids)
+            self.assertGreater(new.id, self.boot_code)
+        self.assertEqual(len(self.files), mkdisks.SAVE_FILE_COUNT)
+
+    def test_the_new_files_load_into_internal_ram_apart_from_the_result_block(self):
+        a, b = mkdisks.SAVE_FILES
+        block = mkdisks.records.BLOCK
+        self.assertGreaterEqual(a.addr, block + 0x100)
+        self.assertLessEqual(a.addr + len(a.data), b.addr)
+        self.assertLessEqual(b.addr + len(b.data), 0x0800)
+
+    def test_the_contents_cross_a_page_and_hold_the_values_a_drive_could_confuse(self):
+        a, b = mkdisks.SAVE_FILES
+        self.assertGreater(len(a.data), 256)
+        for f in (a, b):
+            self.assertLessEqual({0x00, 0x80, 0xFF}, set(f.data))
+        self.assertNotEqual(a.data[:len(b.data)], b.data)
+        self.assertEqual(mkdisks.save_source(), a.data + b.data)
+
+
+class StackDiskTest(unittest.TestCase):
+    """The stack-page disk of `tools/emuboot/fdsstack.py`."""
+    PARTS = {"probe": b"\xea" * 40, "vecs": bytes(range(10)), "nmien": b"\x80"}
+
+    def test_two_sides_hold_the_boot_files_and_two_files_the_boot_does_not_load(self):
+        sides = d.sides_of(mkdisks.stack_disk(self.PARTS))
+        self.assertEqual([s[0x15] for s in sides], [0, 1])
+        for side in sides:
+            files = d.parse_side(side)
+            self.assertEqual(len(files), mkdisks.STACK_COUNT)
+            self.assertEqual([(f["id"], f["addr"], f["data"]) for f in files[-2:]], [(f.id, f.addr, f.data) for f in mkdisks.STACK_FILES])
+            for f in mkdisks.STACK_FILES:
+                self.assertGreater(f.id, side[0x19])
+
+
 PARTS = {"probe": b"\xea" * 64, "vecs": bytes(range(10)), "nmien": b"\x80"}
 
 
@@ -101,7 +156,7 @@ class EveryDiskTest(unittest.TestCase):
             self.assertEqual(mkdisks.gen(t), 0)
             self.assertTrue(os.path.exists(os.path.join(t, "tags.inc")))
         lines = {l.split()[0]: l.split()[1:] for l in buf.getvalue().splitlines()}
-        self.assertEqual(set(lines), set(mkdisks.records.registry()))
+        self.assertEqual(set(lines), set(mkdisks.records.registry()) | {"save", "stack"})
         self.assertEqual(lines["fill-a5"], ["probe", "FILL=165"])
         self.assertEqual(lines["reset-ac"], ["probe", "SOFT=1", "SOFT_FLAG=53", "SOFT_TYPE=172"])
 

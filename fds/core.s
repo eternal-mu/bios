@@ -12,13 +12,13 @@ Delay131:                               ; 131 cycles from the JSR to the return,
 
         .segment "Delayms"
         .export Delayms
-Delayms:                                ; Y milliseconds (0 = 256) of 1790 cycles each, the last one a cycle short; leaves X = Y = 0, carry set
+Delayms:                                ; Y milliseconds (0 = 256) of 1790 cycles each, the last one a cycle short; leaves X = Y = 0, carry clear
 @ms:    ldx #198
 @l:     dex
         nop
         nop
         bne @l                          ; 198 * 9 - 1
-        sec
+        clc                             ; the caller gets carry clear
         dey
         bne @ms
         rts
@@ -293,10 +293,6 @@ Cold:                                   ; a first start: clear page zero ($01-$F
 @fill:  sta PPUDATA
         dex
         bne @fill
-        lda #$35
-        sta RESET_FLAG
-        lda #$AC
-        sta RESET_TYPE
         lda #$C0
         sta SEL_NMI
         lda #$80
@@ -319,11 +315,14 @@ Cold:                                   ; a first start: clear page zero ($01-$F
         ldx #PHASE_D2_X
 @d2m:   dex
         bne @d2m                        ; PHASE_D2 cycles: the hand-off comes 49,844 cycles after the last NMI, with the display off for the last 48,606
+        lda #$35                        ; the warm-restart marker, only now: until the hand-off a reset starts the boot again
+        sta RESET_FLAG
+        lda #$AC
+        sta RESET_TYPE
         ldx #$FF
         txs
         CyclePad PHASE_CYCLES
         nop                             ; the hand-off's in-frame cycle
-        nop
         jsr SetScroll
         ldx #$00
         ldy #$FF

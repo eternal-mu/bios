@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# Pinned fixed addresses of the FDS BIOS: the 48 routines a disk program calls (FDS BIOS page), the NMI entry an
+# Pinned fixed addresses of the FDS BIOS: the routines a disk program calls (FDS BIOS page), the NMI entry an
 # emulator watches, and the four handlers the $0100/$0101 selectors reach. Addresses are from public documentation;
 # No call table: [[symbol]] entries only, checked against the ld65 label file (`-Ln`, kept by build.sh in KEEP_ELF):
 # tools/romfix pin-check --elf <file>.lbl. fds/gen_layout.py turns this file into the linker segments, so an address lives here only.
@@ -100,6 +100,14 @@ name = "GetDiskInfo"
 address = 0xE32A
 
 [[symbol]]
+name = "FetchArgs"
+address = 0xE3E7   # a program's own disk code: its inline pointers
+
+[[symbol]]
+name = "FetchArgsProtect"
+address = 0xE3EA   # the same, for a write: write protection checked too
+
+[[symbol]]
 name = "CheckDiskHeader"
 address = 0xE445   # an emulator hooks reads of this address
 
@@ -138,6 +146,10 @@ address = 0xE8B3
 [[symbol]]
 name = "PrepareVRAMString"
 address = 0xE8D2
+
+[[symbol]]
+name = "PrepareVRAMStringZp"
+address = 0xE8DB   # inside PrepareVRAMString: entered with its parameters already in $00-$04
 
 [[symbol]]
 name = "PrepareVRAMStrings"
@@ -227,6 +239,14 @@ address = 0xEC22
 [[symbol]]
 name = "IrqEntry"
 address = 0xE1C7   # the IRQ vector's target
+
+[[symbol]]
+name = "LoadFileData"
+address = 0xE4F9   # the data of the file FileMatchTest just read the header of
+
+[[symbol]]
+name = "WaitBlock"
+address = 0xE68F   # the next block, its code checked
 
 [[symbol]]
 name = "DriveTail"

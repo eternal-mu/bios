@@ -12,6 +12,8 @@ Disk images (`.fds`: 16-byte header, then 65,500 bytes per side, no gaps or CRCs
 | `common.inc`, `boot.inc`, `disk.cfg` | shared routines of the data-driven disks (records, sums), the bypass stub and the vectors, the linker layout |
 | `calls.s` | interpreter of a CASES table: one disk call per case, A X Y P S, a region sum and the first bytes recorded (`calls-load`, `calls-info`, `calls-write`, `errors-*`) |
 | `helpers.s` | seeded fuzz of the non-disk routines: a recipe per routine, Fletcher digests of registers, `$00-$0F`, `$F1-$FF`, RAM and VRAM over N cases |
+| `save.s` | the `save` disk: writes one file and appends another; booted again from the disk it wrote, it loads both back (`tools/emuboot/fdssave.py` compares every byte) |
+| `stack.s` | the `stack` disk: makes one disk call, or one run of a program's own load loop, with the parameters the runner asks for (`tools/emuboot/fdsstack.py` puts them at each place in the stack page and checks the result, the caller's bytes and every block of the disk) |
 | `pads.s` | every pad read routine under scripted input, one digest per routine |
 | `vectors.s` | the six `$0100` and eight `$0101` selector values, the watchdog service, and the cycle probes (the byte-transfer selector `$40` included) (a binary search over the one-shot timer reload) |
 | `mkdisks.py`, `build.sh` | `gen` writes `tags.inc` and the variant list, build.sh assembles each variant, `build` puts the linked files on the disks |
@@ -19,6 +21,8 @@ Disk images (`.fds`: 16-byte header, then 65,500 bytes per side, no gaps or CRCs
 | `probe.toml` | the result block for `tools/emuboot` (system RAM `$0400`) |
 
 ## Disks
+
+`save` and `stack` are not in the registry of compared disks (`records.py`): they judge themselves on each core in `./check.sh --emu fds`.
 
 | Disk | Program | What |
 |---|---|---|

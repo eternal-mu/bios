@@ -7,7 +7,13 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 ### coleco 1.0.8
 - The startup now plays the reliaBIOS jingle
 
+### fds 0.4.7
+- Startup jingle now hands off to the disk exactly on time
+
 ### a7800 0.1.8
+- The startup now plays the reliaBIOS jingle
+
+### fds 0.4.6
 - The startup now plays the reliaBIOS jingle
 
 ### coleco 1.0.7
@@ -15,6 +21,111 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ### a5200 1.0.7
 - Boot screen shows the whole name again, without stray characters
+
+### fds 0.4.5
+- Files aimed at mirrored low memory no longer crash the game
+
+### fds 0.4.4
+- An unusual memory fill no longer hangs the game
+
+### fds 0.4.3
+- Disk calls now stop the drive motor correctly
+
+### fds 0.4.2
+- A failed save now leaves programs in the correct state
+
+### fds 0.4.1
+- Resetting during the boot picture now restarts the boot properly
+
+### fds 0.4.0
+- Programs jumping into the text routine no longer get garbage
+
+### fds 0.3.0
+- Programs with their own disk load loop now work
+
+### fds 0.2.0
+- Disk calls leave stack page parameters alone; no more damaged disks
+
+### fds 0.1.43
+- MemFill with reversed pages follows the ordered cycle rule
+
+### fds 0.1.42
+- A disk call takes the motor off before its last write
+
+### fds 0.1.41
+- A full VRAM buffer now leaves the correct Y and cycles
+
+### fds 0.1.40
+- Disk calls end with the drive control value programs can read
+
+### fds 0.1.39
+- Stack level byte is right after every disk call
+
+### fds 0.1.38
+- Written blocks end in read mode with the correct write timing
+
+### fds 0.1.37
+- Every disk pass gets a second try with full motor start
+
+### fds 0.1.36
+- Disk system saves verify without an extra motor restart
+
+### fds 0.1.35
+- Disk calls start and return quickly enough for programs
+
+### fds 0.1.34
+- Disk system saving works again: no stray byte before written blocks
+
+### fds 0.1.33
+- Disk system calls leave the correct saved stack pointer again
+
+### fds 0.1.32
+- Disk system writes raise the write gate on time
+
+### fds 0.1.31
+- Disk system tile readback writes and returns the correct bytes
+
+### fds 0.1.30
+- Disk system helper routines return and take the correct flags and cycles
+
+### fds 0.1.29
+- Disk system calls leave game memory as they found it
+
+### fds 0.1.28
+- Disk system calls restart the motor between passes and retries
+
+### fds 0.1.27
+- Disk system object upload returns and takes the correct cycles
+
+### fds 0.1.26
+- Disk system fill and string preparation routines take the correct cycles
+
+### fds 0.1.25
+- Disk system VRAM buffer and structure writes take the correct cycles
+
+### fds 0.1.24
+- Disk system calls leave the drive control shadow correct
+
+### fds 0.1.23
+- Disk system skipped disk ID bytes take the correct number of cycles
+
+### fds 0.1.22
+- Disk system waits longer before a block that follows a written one
+
+### fds 0.1.21
+- Disk system VRAM and memory helpers take the correct number of cycles
+
+### fds 0.1.20
+- Disk system VRAM string preparation takes the correct number of cycles
+
+### fds 0.1.19
+- Disk system tile loading takes the correct number of cycles
+
+### fds 0.1.18
+- Disk routines leave a game's zero page above $0E alone
+
+### fds 0.1.17
+- Disk writes wait for the byte-transfer bit
 
 ### ps1 1.1.0
 - PlayStation boot and no-disc screens now show on European machines

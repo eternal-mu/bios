@@ -14,7 +14,7 @@
 "colecovision.bin" = "b4701d8580779fa1c1bb4d0b4307bce0c04c58c238a5c780b0ab40524ca7382a"
 
 [fds.sha256]
-"disksys.bin" = "030fc59e741670756b25f62b58147127c94611ed3a481389cd0ca1b1784b8ea9"
+"disksys.bin" = "600fc2b91386d9fdb5211b2b3cfa35add92d35f0d1b3a02e3da1ac7961dde243"
 
 [lynx.sha256]
 "lynxboot.bin" = "6f927892a2c3e80c57d4a3b910d4542a5ebbfe6ed13a1df97eccaa05a605122d"
