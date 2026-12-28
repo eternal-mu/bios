@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### a7800 0.1.8
+- The startup now plays the reliaBIOS jingle
+
 ### a5200 1.0.7
 - Boot screen shows the whole name again, without stray characters
 

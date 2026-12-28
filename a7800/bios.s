@@ -208,7 +208,7 @@ show:   ldx #DLRAM_LEN - 1
         lda #$00
         sta FRAME
         sta STEP
-frame:  jsr vwait
+frame:  jsr JingleTick          ; jingle.s: the boot jingle, then the wait (vwait)
         ldx #NBARS - 1
 bar:    lda FRAME
         sec
@@ -260,6 +260,10 @@ irq:    rti
 
         .segment "RODATA"
         .include "boot_data.inc"
+
+        .ifndef PAL
+        .include "jingle.s"
+        .endif
 
 ; Runs from RAM at $2300: the cartridge replaces this ROM at the same addresses while the control register says so.
         .segment "RAMCODE"

@@ -17,6 +17,7 @@ trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
 build() {   # region name, defs: the 16 KiB image of that region in $tmp/<name>
   mkdir -p "$tmp/$1"
   python3 -I "$here/boot/gen_boot.py" "$1" "$tmp/$1/boot_data.inc"
+  [ "$1" = pal ] || python3 -I "$root/branding/jingles/src/export.py" a7800 "$tmp/$1/jingle_data.inc"   # the boot jingle: NTSC only, PAL shows no picture
   make -s -f "$root/build/6502.mk" PREFIX="$pre" CPU=6502 NAME="a7800-$1" SRC="$src" CFG="$here/a7800.cfg" OUT="$tmp/$1" INC="$tmp/$1" DEFS="$2"
   [ "$(wc -c <"$tmp/$1/a7800-$1.bin" | tr -d " ")" = 16384 ] || { echo "a7800-$1 is not 16384 bytes" >&2; exit 1; }
 }

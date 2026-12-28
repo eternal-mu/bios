@@ -5,9 +5,9 @@
       "file": "a7800-ntsc.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "us",
-      "sha256": "29c0f22db62c6a287c805e0a4c8bc45313f4d9cb31655ef79f541a0b45da801e",
+      "sha256": "909194c8553da7a3ac7653b52cf3556aacdc22a622bd4d7a432916390b12e68e",
       "size": 4096,
-      "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+      "sources_sha256": "f9fa1918d5a2295853c98c5d4c3e3c3ebb76c844d6f4d9ab9a1cd1aeed1c6b00",
       "system": "a7800"
     },
     {
@@ -16,13 +16,13 @@
       "region": "eu",
       "sha256": "541de35a2521bf5dcc9b99d86f50aba01aadb38d196d27c63341d25da2f830ef",
       "size": 16384,
-      "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+      "sources_sha256": "f9fa1918d5a2295853c98c5d4c3e3c3ebb76c844d6f4d9ab9a1cd1aeed1c6b00",
       "system": "a7800"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "b50ce95124882729c873acea558ab1ed7dc415cd7bcd4707ab46df1047cd27bf",
+  "sources_sha256": "f9fa1918d5a2295853c98c5d4c3e3c3ebb76c844d6f4d9ab9a1cd1aeed1c6b00",
   "title": "Atari 7800 system BIOS (6502)",
-  "version": "0.1.7"
+  "version": "0.1.8"
 }
