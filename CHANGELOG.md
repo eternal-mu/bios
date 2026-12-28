@@ -4,8 +4,14 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### coleco 1.0.8
+- The startup now plays the reliaBIOS jingle
+
 ### a7800 0.1.8
 - The startup now plays the reliaBIOS jingle
+
+### coleco 1.0.7
+- Title screen shows the whole reliaBIOS name, not a fragment
 
 ### a5200 1.0.7
 - Boot screen shows the whole name again, without stray characters

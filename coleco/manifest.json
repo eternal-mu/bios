@@ -5,15 +5,15 @@
       "file": "colecovision.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "0acf993e993ffb2571186069c9e7a4d0153349f0310a9ff7380799a6365432ca",
+      "sha256": "b4701d8580779fa1c1bb4d0b4307bce0c04c58c238a5c780b0ab40524ca7382a",
       "size": 8192,
-      "sources_sha256": "1c82068e562be0dc6fda9aa696e7c47b9069e2cd9963424e730f98b37c50009a",
+      "sources_sha256": "cdb589e2a5952172f5f0a4baccccb361c1a8424d88f2c397851b9f5ea6f7f9c3",
       "system": "colecovision"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "1c82068e562be0dc6fda9aa696e7c47b9069e2cd9963424e730f98b37c50009a",
+  "sources_sha256": "cdb589e2a5952172f5f0a4baccccb361c1a8424d88f2c397851b9f5ea6f7f9c3",
   "title": "ColecoVision (OS-7), Z80 side",
-  "version": "1.0.6"
+  "version": "1.0.8"
 }

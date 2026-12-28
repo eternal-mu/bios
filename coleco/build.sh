@@ -16,6 +16,7 @@ name=colecovision
 # The boot screen's brand data (character block, mark, wordmark, Grow timing) is generated into the temp dir from branding/ at every build: never committed.
 mkdir -p "$tmp/gen"
 python3 -I "$here/gen_boot.py" inc "$tmp/gen/boot_data.inc"
+python3 -I "$root/branding/jingles/src/export.py" coleco "$tmp/gen/jingle.inc"   # the boot jingle (jingle.S), from branding/jingles/, never committed
 make -s -f "$root/build/z80.mk" PREFIX="$pre" NAME="$name" SRC="$here/bios.S" LDS="$here/bios.ld" OUT="$tmp" INC="$here -I $tmp/gen" DEFS="${DEFS:-}"
 cp "$tmp/$name.bin" "$out/$name.bin"
 [ -z "${KEEP_ELF:-}" ] || { mkdir -p "$KEEP_ELF"; cp "$tmp/$name.elf" "$KEEP_ELF/$name.elf"; }

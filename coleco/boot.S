@@ -39,8 +39,8 @@ boot_screen:
 	ld a,3
 	ld de,BR_WORD_CODE
 	ld hl,br_word_tiles
-	ld iy,2*BR_WORD_COLS
-	call PUT_VRAM
+	ld iy,2*BR_WORD_COLS+32	/* 32 more = 256 bytes more: WRITE_VRAM writes C + 256 x (B - 1) bytes of a count with B set (programs expect it), so this writes the tiles' own */
+	call boot_word		/* PUT_VRAM, with the hand-off's cycle and R kept */
 	ld a,4
 	ld de,0
 	ld hl,br_colours
@@ -85,7 +85,7 @@ bs_zero:
 	inc hl
 	djnz bs_zero
 bs_frame:
-	call wait_vblank
+	call jingle_anim	/* wait_vblank, and this frame's sound (jingle.S) */
 	ld a,(BV_F)
 	ld l,a
 	ld h,0
@@ -104,7 +104,7 @@ bs_frame:
 	jr c,bs_frame
 	ld hl,BOOT_TOTAL-BR_FRAMES	/* the finished picture holds: a 16-bit count, the animation's block is free for it */
 bs_hold:
-	call wait_vblank	/* clobbers A only */
+	call jingle_hold	/* wait_vblank (clobbers A only) and the sound (jingle.S) */
 	nop			/* code-byte layout only: fuzz case PLAY_IT s2 #36 walks BIOS code as song data and hangs on one layout (an input a game cannot reach) */
 	dec hl
 	ld a,h
@@ -138,14 +138,14 @@ bs_done:
 	ld ix,rows_final
 	call draw_title		/* the last VRAM data access: the read-ahead buffer holds a title byte */
 	/* Open 31: the frame flag is set when the cartridge starts. Nothing reads the status from here on; one frame at the slowest rate passes. */
-	ld bc,2500
+	ld bc,JINGLE_FLAG	/* 2500; less the sound's displaced turns (jingle.S) */
 bs_flag:
 	dec bc
 	ld a,b
 	or c
 	jr nz,bs_flag
 	ld bc,0x0180		/* the last control write: display off */
-	call WRITE_REGISTER
+	call jingle_done
 	ld hl,4
 	ld (SAVED_COUNT),hl	/* what the last table write leaves; harmless to a game */
 /* The words the expected title step leaves at $73AD-$73B4, laid out by pushes: 8 (the pattern entry's bytes), the second segment's
@@ -510,6 +510,21 @@ db_put:
 	ld a,b
 	ld (BV_TC),a
 	jp db_col
+	.section .tD,"ax"
+/* PUT_VRAM for the word's patterns. The hand-off keeps its cycle and its R: the 256 bytes cost 10013 T-states more than the 16
+ * once sent, and with the code here 10080, exactly 336 turns of wait_vblank's 30-state poll, so the first wait absorbs them.
+ * Those turns were 1008 opcode fetches, the upload and this code are 1036 and R: the 28 over comes off. A jump, not a call:
+ * the stack stays as before. */
+boot_word:
+	ld a,r
+	sub 28
+	ld r,a
+	ld a,3			/* the table code again */
+	jr bw_pad		/* 13 and 5 T-states */
+bw_pad:
+	nop
+	jp PUT_VRAM
+
 	.section .tK,"ax"
 mask_tab:			/* the pixels from column n to the right, n = 0 to 8 */
 	.byte 0xFF, 0x7F, 0x3F, 0x1F, 0x0F, 0x07, 0x03, 0x01, 0x00

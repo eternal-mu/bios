@@ -22,7 +22,7 @@ To contribute, see `CONTRIBUTING.md`.
 | `a5200/` | Atari 5200 | 6502 | `5200.rom` | 1.0.7 | released |
 | `lynx/` | Atari Lynx | 65C02 | `lynxboot.img` | 1.0.1 | released |
 | `odyssey2/` | Odyssey² / Videopac G7000 | 8048 | `o2rom.bin` | 1.0.1 | released |
-| `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.6 | released |
+| `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.8 | released |
 | `a7800/` | Atari 7800 (NTSC and PAL) | 6502 | `7800 BIOS (U).rom`, `(E).rom` | 0.1.8 | in progress |
 | `fds/` | Famicom Disk System | 6502 | `disksys.rom` | 0.1.16 | in progress |
 | `intv/` | Intellivision (Executive ROM and GROM) | CP1610 | `exec.bin`, `grom.bin` | 0.1.13 | planned |

@@ -4,6 +4,7 @@
 An MPL-2.0-licensed replacement for the 8 KiB ColecoVision BIOS ("OS-7") at `$0000`, which emulator cores such as Gearcoleco load as `colecovision.rom`.
 This directory holds the image: boot, hand-off, VDP drivers and table manager, controllers, RAND_GEN, timers, the sound engine (sweeps, effects, `LEAVE_EFFECT`, `EFXOVER`), the 14 Pascal slots, ACTIVATE, PUTOBJ with its queue, WRITER, complex, semi-mobile and mobile objects, PM2, the sprite objects (PUT0SPRITE, PUT1SPRITE), the byte count at `$73FE`, the queue through HEAD_ADDRESS, the unclipped GET_BKGRND, helpers and the graphics primitives.
 The boot screen is the reliaBIOS brand (the L2 bars grow, then the wordmark fades up), generated at build time from `branding/` by `gen_boot.py`; it plays at its full brand length (60 frames), then holds the finished picture until the hand-off reads at frame 770 on the headless core, so a game's hand-off comes at the point in time it expects.
+**Boot sound:** the jingle (`branding/jingles/`, retro SN76489 voicing) on the title screen: the falling and climbing lines and the late A, on the animation's beats, faded out 1.4 s in. The third (FM) line and the noise are left out: the streams and the player fill the image's gaps (`jingle.S`). A `55 AA` cartridge skips the screen and gets no sound. Hand-off is on the same cycle with the same registers, RAM, VRAM and R as in an image built without the player (`test_jingle.py`), and the last frame leaves the three tones off.
 
 ## Known gaps
 
@@ -26,6 +27,7 @@ python3 -m unittest discover -s coleco -p 'test_*.py'
 | File | What |
 |---|---|
 | `bios.S`, `bios.ld`, `boot.S`, `vdp.S`, `ctrl.S`, `timer.S`, `snd.S`, `gfx.S`, `util.S`, `obj.S`, `pascal.S`, `defs.inc` | the BIOS: vectors and fixed entries, boot screen and hand-off, VDP and table manager, controllers and RAND_GEN, timers, sound engine, graphics primitives, helpers, object routines, Pascal slots; layout `.vect $0000`, `.fx1`-`.fx10` at the fixed addresses, `.gap1` `$02F1` and `.gap2` `$08C3` (code in the space between them), the text segments `.tA`-`.tN` from `$0B00` (split around the direct-entry stubs; each source block names its segment), `.ctab $1F61` |
+| `jingle.S`, `test_jingle.py` | the title screen's sound player and its check; `jingle.inc` is exported from `branding/jingles/` at build time |
 | `gen_boot.py`, `test_gen_boot.py` | build-time generator for the boot screen's brand data (`boot_data.inc`, never committed) and its tests |
 | `build.sh` | builds `prebuilt/colecovision.bin` (8192 bytes) with GNU binutils for the Z80, through `build/z80.mk` and `build/toolchains.sh z80` |
 | `pins.toml` | 53 jump-table slots (`jp nn`, three bytes) and the fixed-address `[[symbol]]` entries (the sound, math and mobile entries plus the direct entries below), checked by `tools/romfix` `pin-check` |

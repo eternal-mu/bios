@@ -156,6 +156,7 @@ reset_main:
 	.include "boot.S"
 	.section .tA,"ax"
 	.include "boot_data.inc"
+	.include "jingle.S"
 
 	.section .ctab,"ax"
 	slot PLAY_SONGS
