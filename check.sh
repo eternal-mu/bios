@@ -111,7 +111,7 @@ if [ "$run_tests" = 1 ]; then
   run "ps1 font download (ps1/fetch_font.py)" ps1_font
   # Independent suites, four at once (tools/suites/suites.py): the longest start first; branding/jingles' test_render.py wants numpy.
   run "unit test suites" python3 -I tools/suites/suites.py --jobs 4 \
-    'tools:test*.py' fds ps1 neogeo/sfix saturn coleco intv neogeo/sm1 a7800/boot lynx a5200/boot neogeo/zoom testcarts/fds \
+    'tools:test*.py' fds ps1 neogeo/sfix saturn coleco intv neogeo/sm1 a7800/boot lynx a5200/boot neogeo/zoom testcarts/fds testcarts/lynx \
     branding/options/src branding/src 'branding/jingles/src:test_[es]*.py'
 fi
 [ "$fail" = 0 ] && echo "check: ok" || { echo "check: FAILED" >&2; exit 1; }

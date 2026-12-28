@@ -2,9 +2,8 @@
 """Signer and cart builder for the Lynx test carts (public algorithm, public keys, nothing from any ROM).
 
 A cart's loader is a list of frames. A frame is a count byte (256 - blocks) then `blocks` blocks of 51 bytes (1 to 5 blocks). Each block
-carries 50 plaintext bytes. The algorithm and the constants are the ones published in removed
-((removed) keys.h and lynxenc.c); the constants are fetched, never committed here:
-`load_keys()` reads keys.h from $LYNX_KEYS, the user cache, or the pinned upstream commit.
+carries 50 plaintext bytes. Signing needs a key file of your own: `load_keys()` reads the one $LYNX_KEYS names and no other, and nothing is fetched. The
+signed test carts are committed in prebuilt/, so building, checking and testing need no key (decrypting takes only the modulus, which the BIOS carries).
 
 The frame loop: after each frame the ROM looks at the frame's last plaintext byte.
 Zero ends the load and control passes to `$0200`; anything else makes it read another frame. A cart whose last frame does not end in a zero
@@ -20,57 +19,37 @@ from __future__ import annotations
 import os
 import random
 import re
-import urllib.request
 from typing import List, Optional, Sequence, Tuple
 
 ENC = 51
 PLAIN = 50
 MAX_BLOCKS = 5
 CART_SIZE = 128 * 1024
-PIN = "removed"
-KEYS_URL = "(removed)" % PIN
-CACHE = os.path.join("~", ".cache", "reliabios", "lynx", "keys.h")
 
 
-def keys_path(fetch: bool = True) -> Optional[str]:
-    """Path of keys.h: $LYNX_KEYS, else the user cache (fetched from the pinned commit when missing and `fetch`), else None."""
-    env = os.environ.get("LYNX_KEYS")
-    if env:
-        return env if os.path.exists(env) else None
-    path = os.path.expanduser(CACHE)
-    if os.path.exists(path):
-        return path
-    if not fetch:
-        return None
-    try:
-        with urllib.request.urlopen(KEYS_URL, timeout=30) as r:
-            data = r.read()
-    except OSError:
-        return None
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "wb") as f:
-        f.write(data)
-    os.replace(path + ".tmp", path)
+def keys_path() -> str:
+    """The key file $LYNX_KEYS names. Without one a cart cannot be signed: nothing else is looked at and nothing is fetched."""
+    path = os.environ.get("LYNX_KEYS")
+    if not path or not os.path.isfile(path):
+        raise SystemExit("lynx carts: the cart cannot be signed: LYNX_KEYS does not name a key file (the signed carts are in testcarts/lynx/prebuilt/)")
     return path
 
 
 def _array(text: str, name: str) -> bytes:
     m = re.search(r"%s\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}" % re.escape(name), text)
     if not m:
-        raise ValueError("keys.h has no %s" % name)
+        raise ValueError("the key file has no %s" % name)
     return bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", m.group(1)))
 
 
 def load_keys(path: Optional[str] = None) -> Tuple[int, int]:
-    """(modulus N, private exponent d) from keys.h, as integers. Raises FileNotFoundError when keys.h is unavailable."""
+    """(modulus N, private exponent d) as integers, from a key file holding the C arrays `lynx_public_mod` and `lynx_private_exp`."""
     path = path or keys_path()
-    if not path:
-        raise FileNotFoundError("lynx keys.h not available (set LYNX_KEYS or allow the fetch from %s)" % KEYS_URL)
     with open(path, "r", encoding="ascii", errors="replace") as f:
         text = f.read()
     n, d = _array(text, "lynx_public_mod"), _array(text, "lynx_private_exp")
     if len(n) != ENC or len(d) != ENC:
-        raise ValueError("keys.h arrays are not %d bytes" % ENC)
+        raise ValueError("the key file's arrays are not %d bytes" % ENC)
     return int.from_bytes(n, "big"), int.from_bytes(d, "big")
 
 

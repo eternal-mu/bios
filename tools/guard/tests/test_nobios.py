@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+import hashlib
 import importlib.util
 import os
 import tempfile
@@ -54,6 +55,15 @@ class GuardTest(unittest.TestCase):
         self.put("testcarts/t.neo", b"NEO-GEO\0" + b"\0" * 100)
         self.put("x/prebuilt/a.bin", b"PK" + b"\0" * 10)
         self.assertEqual(nb.scan(self.root, self.files), [])
+
+    def test_the_address_of_a_console_makers_key_is_refused(self):
+        sources = {hashlib.sha256(b"someone/some-keys").hexdigest()}
+        for path, line in (("testcarts/x/a.py", "https://raw.githubusercontent.com/someone/some-keys/0123/keys.h"),
+                           ("docs/a.md", "see https://GitHub.com/Someone/some-keys."), ("x/b.sh", "git clone git" + "@github.com:someone/some-keys.git")):
+            self.put(path, ("one\n%s\n" % line).encode())
+        self.put("docs/b.md", b"https://github.com/someone/some-keys-viewer and https://github.com/cc65/cc65")
+        self.assertEqual(sorted(p.split(": ")[0] for p in nb.address_problems(self.root, self.files, sources)), ["docs/a.md:2", "testcarts/x/a.py:2", "x/b.sh:2"])
+        self.assertEqual(nb.address_problems(self.root, self.files), [])
 
     def test_clean_repo(self):
         self.put("x/bios.toml", TOML.encode())

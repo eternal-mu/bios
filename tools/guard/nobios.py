@@ -7,6 +7,7 @@
    so it passes only when its SHA-256 is in WOFF2_REVIEWED, after a review of its decompressed tables),
   - a compressed archive (gzip, zip, xz, bzip2, 7z, zstd) anywhere, since the term guard cannot read inside one,
   - or when a <bios>/prebuilt/ does not hold exactly the images listed in <bios>/bios.toml.
+It also fails on a line, in any tracked file, that gives the address where a console maker's signing key is published.
 It compares no hashes (a real BIOS hash never goes in the repo). Whether a prebuilt image equals a fresh build is check.sh's job.
 
   nobios.py [--root .]      exit 0 clean, 1 with one line per violation on stderr
@@ -14,6 +15,7 @@ It compares no hashes (a real BIOS hash never goes in the repo). Whether a prebu
 import argparse
 import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -145,13 +147,36 @@ def prebuilt_problems(root, files):
     return problems
 
 
+# Repositories that publish a console maker's signing key, as the SHA-256 of the lower-case "owner/name": this file must not be a pointer to one either.
+KEY_SOURCES = {"983ef33eebde06974746c9087ff9071e5d969f7a06b0c2c3311bf0c8a6822902"}
+REPO_ADDRESS = re.compile(rb"github(?:usercontent)?\.com[/:]([\w.-]+/[\w.-]+)", re.I)
+
+
+def names_key_source(line, sources):
+    for m in REPO_ADDRESS.finditer(line):
+        name = m[1].lower().rstrip(b".")
+        if hashlib.sha256(name[:-4] if name.endswith(b".git") else name).hexdigest() in sources:
+            return True
+    return False
+
+
+def address_problems(root, files, sources=KEY_SOURCES):
+    problems = []
+    for p in files:
+        full = os.path.join(root, p)
+        if os.path.isfile(full):
+            with open(full, "rb") as f:
+                problems += [f"{p}:{n}: gives the address of a console maker's signing key" for n, line in enumerate(f, 1) if names_key_source(line, sources)]
+    return problems
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
     a = ap.parse_args(argv)
     root = os.path.abspath(a.root)
     files = tracked(root)
-    problems = scan(root, files) + prebuilt_problems(root, files)
+    problems = scan(root, files) + prebuilt_problems(root, files) + address_problems(root, files)
     for p in problems:
         print(p, file=sys.stderr)
     if not problems:
