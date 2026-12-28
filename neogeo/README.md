@@ -13,8 +13,9 @@ logo, font, text or jingle is in it, apart from the constants and strings the ca
 | `boot.S` | reset, start screen, cart check, DIP copy, MVS backup RAM, the USER hand-off, SYSTEM_RETURN |
 | `calls.S` | FIX_CLEAR, LSP_1st, MESS_OUT, CREDIT_CHECK, CREDIT_DOWN, READ_CALENDAR, SETUP_CALENDAR, CARD stubs |
 | `sysio.S` | SYSTEM_IO (pads, start, MVS coins), SYSTEM_INT1, SYSTEM_INT2 |
-| `eyecatch.S` | the start screen's palette and the eye-catcher (reliaBIOS mark grows in, wordmark fades up), header flag 0 only |
-| `sfix/gen_sfix.py` | generates `prebuilt/sfix.bin` and, at every build, `eyecatch_data.inc` (palette words, the wordmark's tile maps, one record per frame; temp dir, never committed) from `branding/options/src/brand_core.py`; `sfix/test_gen_sfix.py` its tests |
+| `jingle.S` | MVS: the command that has `sm1` play the boot jingle during the start-up's eye-catcher |
+| `eyecatch.S` | the text screens' palette and the eye-catcher (the modern startup: the mark's bars grow in, the wordmark fades up), header flag 0 only |
+| `sfix/gen_sfix.py` | generates `prebuilt/sfix.bin` and, at every build, `eyecatch_data.inc` (the startup's colours and, per frame, the fix map cells that change; temp dir, never committed) from `branding/options/src/modern_boot.py` and `brand_core.py`; `sfix/test_gen_sfix.py` its tests |
 | `defs.inc` | register, latch, header and BIOS-RAM names |
 | `bios.ld` | linker script: vectors at `$C00000`, call table at `$C00400`, code from `$C00500`, 128 KiB, `$FF` fill |
 | `build.sh` | builds `prebuilt/{mvs,aes}[-us\|-jp\|-as].bin` (GNU binutils m68k; `binutils-m68k-linux-gnu`) |
@@ -34,10 +35,11 @@ vendor fix ROM. Both systems draw the BIOS's own screens from it. Tile numbers:
 |---|---|
 | `$20`-`$7E` | the brand's pixel font (Press Start 2P, OFL, `branding/fonts/`, read at build time) in 8x8 cells at 1:1, indexed by ASCII: all printable ASCII with true lower case |
 | `$FF` | blank (the cell FIX_CLEAR writes; also `$00`-`$1F`, `$7F`-`$FE` otherwise) |
-| `$100`-`$1DE` | the reliaBIOS mark (every partial bar end of the grow animation) and the wordmark at its four rise steps, deduplicated |
+| `$100`-`$4B5` | the startup's picture: ground, every state of the growing bars and their glow, and the wordmark at its four rise steps, deduplicated |
 | the rest | blank |
 
-Palette 0: colour 1 text, 2 the mark, 3 the wordmark (set per frame), backdrop the P2 dark ground.
+Text screens use palette 0: colour 1 text (the card warning alternates it with the mark's green), backdrop the P2 dark ground. The startup
+loads its own sixteen colours into palette 0 and the backdrop, and zeroes them again before the cartridge runs.
 
 ## Build and check
 
@@ -50,9 +52,9 @@ neogeo/build.sh                       # all images, sm1.bin and sfix.bin
 ## Contracts implemented
 
 - Start screen (the repo's boot-length rule): on MVS with header byte `$114` = 0 the BIOS owns the screen, so the reliaBIOS eye-catcher
-  (`eyecatch.S`, tiles from `prebuilt/sfix.bin`) plays the retro Grow at its full brand length, 60 records at 60 fps with the word's
+  (`eyecatch.S`, tiles from `prebuilt/sfix.bin`) plays the modern startup (`branding/README.md`, "Retro or modern"; 320 x 224, one 16 colour palette, ordered-dithered, nothing dropped) at its full brand length, 60 records at 60 fps with the word's
   last step on frame 59 (0.975 s), then holds the finished picture 30 vertical blanks: 90 in all, 1.5 s (1.52 s at the console's 59.18 Hz).
-  The frame data is generated from the brand timings, not typed. With `$114` = 1 or 2, and on AES, the BIOS does not own the screen
+  The frame data is generated from the brand source and timings, not typed; a frame writes only the fix map cells that changed. With `$114` = 1 or 2, and on AES, the BIOS does not own the screen
   (the game draws its own, or none), so the screen stays blank for the retry pacing (below): 232 vertical blanks on MVS (taken through the cartridge's own level-1 vector, before its first entry), 3 on AES. A cartridge that runs off its ROM and is reset by the watchdog then comes back every 13 frames (AES) or about 242 (MVS).
   Afterwards the fix and sprite layers are clear and the palette entries used are zero again. No `$02` is sent.
 - Cart check: the cartridge is entered only when `NEO-GEO` is at `$100`, the long at `$182` is even and non-zero, and the 122 bytes at that address sum to `HDR_SUM` in `defs.inc` (the sum the header check expects; the image holds the constant, no header routine). The test cartridge carries its own 122-byte block with the same sum. Nothing else is checked: no size or vector table. A rejected cartridge gets a static "NO CARTRIDGE" screen, no entry, no retry, the watchdog kicked.
@@ -64,7 +66,7 @@ neogeo/build.sh                       # all images, sm1.bin and sfix.bin
 - Start (SYSTEM_IO), by `BIOS_USER_MODE` (`$10FDAF`): mode 0 none. MVS: mode 1 one PLAYER_START per press that the credits cover (Player 1 needs one credit, Player 2 two, whatever the cost bytes say, the Start spends exactly that); modes 2 and 3 one at the first press only, later presses ignored until the mode is back at 0 or 1. AES: modes 1 to 3 a PLAYER_START on every press. A press sets `$10FDB4`, sets `$10FD81` = 3 (MVS only; on AES a press never writes it) and returns into the cartridge; it never enters USER again by itself.
 - Launch after a return (MVS): request 3 when the credit word at `$D00034` is non-zero and `$D00043` is 0, else request 2, tested at the launch; the AES always asks for 2. Every SYSTEM_RETURN handler writes 2 into `$10FD81` first (AES: from the first request 2 on).
 - Function codes (MVS): code 1 reloads the cartridge's backup block and does not save; codes 0 and 2 to 6 save it; the AES never writes it. Code 2 sets the current slot byte `$D00108` (slot 0, the only populated slot), sends Z80 `$03`, and writes `$10FD81` = 1 when `$D00108` equals `$D00058`, the first slot whose header flag is 0 (`$FF` when none, fresh backup RAM also holds `$D00047` = 2 and `$D0005E` = `$FF`). The game directory is at `$D00200` and the blocks start at `$D00320` so `$D00108` is free.
-- The BIOS-run eye-catcher (MVS, header flag 0) plays after the cartridge's request 0 (before the first request 2 when there is none) and again after every code-2 return that lands on the first eye-catcher slot. It runs with the cartridge's vector table in force and `$10FD80` = 1, and takes the fix layer from the board's fix ROM. Its length is the brand's 90 vertical blanks (the boot-length rule).
+- The BIOS-run eye-catcher (MVS, header flag 0) plays after the cartridge's request 0 (before the first request 2 when there is none) and again after every code-2 return that lands on the first eye-catcher slot. It runs with the cartridge's vector table in force and `$10FD80` = 1, and takes the fix layer from the board's fix ROM. Its length is the brand's 90 vertical blanks (the boot-length rule). The start-up's eye-catcher (not the attract cycle's) plays the boot jingle: one command to `sm1` (`jingle.S`, `sm1/README.md`); hand-off frame and state are those of the boot without it (`tools/emuboot/jingle.py`). The AES is silent: its Z80 only ever runs the cartridge's sound program.
 - Memory-card warning (MVS): after a return with function code 3 and a card inserted, a plain text screen of this BIOS's own ("MEMORY CARD / PLEASE WAIT", flashing colour 1) for 258 frames from the return, Z80 `$01`, then `$03` `$03` one frame later and the launch one frame after that.
 - SETUP_CALENDAR (MVS). CARD with a card: latch order and the card-bus writes for commands 0, 3 and 6 on a fresh card (command 3 re-issues the unlock pair before its last stretch), no writes for 1, 2, 4, 5 and 7; command 7 copies the 16-byte string `reliaBIOS card 1` (the text is unspecified). CREDIT_DOWN: the sixth counter is entry 0 of the hour ring at `$D0A1A0` (the play clock that picks the hour is not built, the compare folds the ring).
 - CREDIT_CHECK (MVS): player 1 decrement zeroed if more than the credits, player 2 unless less, players 3 and 4 cleared;

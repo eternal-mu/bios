@@ -16,6 +16,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 ### coleco 1.0.8
 - The startup now plays the reliaBIOS jingle
 
+### neogeo 1.0.14
+- The startup now plays the reliaBIOS jingle
+
 ### fds 0.4.7
 - Startup jingle now hands off to the disk exactly on time
 
@@ -27,6 +30,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ### intv 0.3.0
 - Many more program calls answered; input is safe by default
+
+### neogeo 1.0.13
+- Startup screen has the modern look: rounded bars, gradient, glow
 
 ### coleco 1.0.7
 - Title screen shows the whole reliaBIOS name, not a fragment

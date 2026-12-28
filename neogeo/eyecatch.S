@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  *
- * The start screen's palette and the eye-catcher: the reliaBIOS mark grows in from the left, then the wordmark rises and fades in.
- * Drawn on the fix layer from the open fix ROM (neogeo/sfix); the tile maps and colours are generated into eyecatch_data.inc.
+ * The start screen's palette and the eye-catcher: the modern startup (branding/README.md), the mark's bars growing in from the left, then
+ * the wordmark rising and fading in. Drawn on the fix layer from the open fix ROM (neogeo/sfix); the colours and the cells each frame
+ * changes are generated into eyecatch_data.inc.
  * Shown only on MVS and only when the cartridge header's eye-catcher flag ($114) is 0 (the AES model has no board fix ROM: its fix layer
  * is always the cartridge's, which this BIOS never draws from). The BIOS owns the screen then, so the animation plays at its full brand
  * length (EC_FRAMES vertical blanks, one record each) and the finished picture is held for EC_HOLD more: the repo's boot-length rule.
@@ -9,7 +10,7 @@
  * with the cartridge's vector table in force, so the waits count SYSTEM_INT1 calls (wait_int1_frames); each one kicks the watchdog.
  */
 
-/* Palette 0: backdrop, colour 1 text, 2 the mark, 3 the wordmark (set per frame). */
+/* The text screens' colours in palette 0: backdrop, colour 1 text, 2 the card warning's other colour. */
 boot_palette:
 	move.w	#EC_GROUND,PALRAM+0x1FFE
 	move.w	#EC_TEXT,PALRAM+2
@@ -64,38 +65,36 @@ boot_unpalette:
 	move.w	#0,PALRAM+0x1FFE
 	rts
 
-/* EC_FRAMES frames, one vertical blank each, then EC_HOLD more blanks with the last picture up. Clobbers d0-d6, a0, a2. */
+/* The startup's sixteen colours into palette 0 and the backdrop (colour 0 of a fix tile shows the backdrop), and all of them back to zero
+ * (a cartridge expects all-zero palette RAM). Clobbers d0, a0, a2. */
+eyecatch_palette:
+	lea	eyec_palette(%pc),%a2
+	move.w	(%a2)+,PALRAM+0x1FFE
+	lea	PALRAM+2,%a0
+	moveq	#14,%d0
+1:	move.w	(%a2)+,(%a0)+
+	dbf	%d0,1b
+	rts
+eyecatch_unpalette:
+	lea	PALRAM+2,%a0
+	moveq	#14,%d0
+1:	move.w	#0,(%a0)+
+	dbf	%d0,1b
+	move.w	#0,PALRAM+0x1FFE
+	rts
+
+/* EC_FRAMES frames, one vertical blank each, then EC_HOLD more blanks with the last picture up. A frame writes the cells that changed
+ * (frame 0: the whole ground). Clobbers d0-d3, d6, a2. */
 eyecatch:
 	lea	eyec_frames(%pc),%a2
 	move.w	#EC_FRAMES-1,%d3
 1:	moveq	#1,%d0
 	bsr	wait_int1_frames
-	move.w	2(%a2),PALRAM+6            /* this step's wordmark colour */
-	move.w	(%a2),%d0                  /* byte offset of the wordmark map to draw, or -1 */
-	bmi.s	3f
-	lea	eyec_word_maps(%pc),%a0
-	adda.w	%d0,%a0
-	move.w	#1,REG_VRAMMOD
-	move.w	#EC_WORD_ADDR,%d4
-	moveq	#EC_WORD_COLS-1,%d5
-2:	move.w	%d4,REG_VRAMADDR
-	moveq	#EC_WORD_ROWS-1,%d6
-	/* a column of cells has consecutive map addresses */
-4:	move.w	(%a0)+,REG_VRAMRW
-	dbf	%d6,4b
-	add.w	#32,%d4
-	dbf	%d5,2b
-3:	lea	4(%a2),%a0                 /* the mark: 8 columns of 8 cells */
-	move.w	#1,REG_VRAMMOD
-	move.w	#EC_MARK_ADDR,%d4
-	moveq	#7,%d5
-5:	move.w	%d4,REG_VRAMADDR
-	moveq	#7,%d6
-6:	move.w	(%a0)+,REG_VRAMRW
-	dbf	%d6,6b
-	add.w	#32,%d4
-	dbf	%d5,5b
-	adda.w	#EC_REC_SIZE,%a2
+	move.w	(%a2)+,%d6
+	bra.s	3f
+2:	move.w	(%a2)+,REG_VRAMADDR
+	move.w	(%a2)+,REG_VRAMRW
+3:	dbf	%d6,2b
 	dbf	%d3,1b
 	moveq	#EC_HOLD,%d0
 	bra	wait_int1_frames

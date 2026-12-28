@@ -19,6 +19,7 @@ RAM_BASE = 0xF800
 BUSY_T = 96          # T-states the chip stays busy after a data write: longer than the datasheet's, so a polling driver is proven safe
 ADDR_GAP_T = 8       # minimum T-states between an address write and its data write
 PORTS_WRITTEN = {0x00, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0C, 0x18}
+TIMER_A_T = 72       # T-states a count of timer A: 18 us (144 clocks of the chip's 8 MHz)
 
 
 class YM2610:
@@ -112,6 +113,10 @@ class Board:
         self.rom_steps = 0
         self.ram_steps = 0
         self._busy_until = 0
+        self._ta = [0, 0]            # registers $24 (the top eight bits of timer A) and $25 (the low two)
+        self._ta_ctl = 0
+        self._ta_next = None        # T-state of the next overflow while the timer is loaded
+        self.timer_a_flag = False
         self._addr = {0: None, 1: None}
         self._addr_t = {0: -999, 1: -999}
 
@@ -135,7 +140,8 @@ class Board:
             self.latch_pending = False
             return self.latch
         if port == 0x04:
-            return 0x80 if self.t < self._busy_until else 0x00
+            self._timer()
+            return (0x80 if self.t < self._busy_until else 0x00) | (0x01 if self.timer_a_flag else 0x00)
         if port in (0x05, 0x06):
             return 0x00
         self.stray_ports.append((self.t, port, "r"))
@@ -170,7 +176,31 @@ class Board:
             self.violations.append((self.t, port, "data write too soon after the address"))
         self.ym_log.append((self.t, chip, self._addr[chip], val))
         self.ym.write(chip, self._addr[chip], val)
+        if chip == 0:
+            self._timer_write(self._addr[chip], val)
         self._busy_until = self.t + BUSY_T
+
+    # --- timer A (status bit 0; the model raises no interrupt for it) ------------------------------------------------------
+    def _period(self):
+        return TIMER_A_T * (1024 - (self._ta[0] << 2 | self._ta[1] & 3))
+
+    def _timer(self):
+        while self._ta_next is not None and self.t >= self._ta_next:
+            self.timer_a_flag |= bool(self._ta_ctl & 0x04)
+            self._ta_next += self._period()
+
+    def _timer_write(self, reg, val):
+        self._timer()
+        if reg in (0x24, 0x25):
+            self._ta[reg - 0x24] = val
+        elif reg == 0x27:
+            if not val & 0x01:
+                self._ta_next = None
+            elif not self._ta_ctl & 0x01:          # the counter starts on the load bit's rising edge
+                self._ta_next = self.t + self._period()
+            if val & 0x10:
+                self.timer_a_flag = False
+            self._ta_ctl = val
 
     # --- the 68000 side ----------------------------------------------------------------------------------------------------
     def send(self, value):

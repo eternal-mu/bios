@@ -9,11 +9,14 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bench  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "..", "branding", "jingles", "src"))
+import export  # noqa: E402
 
 IMAGE = os.environ.get("SM1_IMAGE", os.path.join(HERE, "..", "prebuilt", "sm1.bin"))
 MS = bench.CLOCK // 1000
 SETTLE = 20 * MS            # far more than any handler needs
 LOOP = 0xFFFD
+TICK = bench.TIMER_A_T * (1024 - 85)          # $07 counts frames with timer A at NA = 85: 16.9 ms, a frame of an MVS
 
 
 def image():
@@ -56,7 +59,7 @@ class Image(unittest.TestCase):
         d = image()
         self.assertEqual(set(d[0x10000:]), {0xFF})
         used = max(i for i, v in enumerate(d[:0x8000]) if v != 0xFF)
-        self.assertLess(used, 0x400)
+        self.assertLess(used, 0x1000)
         self.assertEqual(set(d[used + 1:]), {0xFF})
 
     def test_no_vendor_or_version_text(self):
@@ -285,7 +288,7 @@ class OtherCommands(unittest.TestCase):
         b = idle_board()
         n_ym = len(b.ym_log)
         for v in range(256):
-            if v in (0x00, 0x01, 0x03, 0x10):
+            if v in (0x00, 0x01, 0x03, 0x07, 0x10):
                 continue
             n = len(b.reply_log)
             command(b, v)
@@ -325,7 +328,7 @@ class OtherCommands(unittest.TestCase):
         b.run(SETTLE)
         self.assertEqual((b.reply, b.cpu.halted), (0, True))
 
-    def test_sweep_after_a_soft_reset_each_time(self):         # every command byte, one reset after each
+    def test_every_byte_after_a_soft_reset_each_time(self):
         b = idle_board()
         for v, want in ((0x00, None), (0x04, 0x80), (0x7F, 0x80), (0x80, 0x80), (0xFF, 0x80), (0x10, None)):
             after_01(b)
@@ -346,6 +349,91 @@ class OtherCommands(unittest.TestCase):
         b.step()
         b.run(SETTLE)
         self.assertEqual(b.reply, 0x01)
+
+
+class Command07(unittest.TestCase):
+    """Play the boot jingle (the MVS eye-catcher's sound): the exporter's register stream, a frame a tick of timer A, inside the NMI handler. It then
+    returns to a loop it interrupted in RAM; code it interrupted in ROM is not resumed (the ROM under it may have been switched), the CPU halts."""
+
+    def play(self, b, seconds=2.0):
+        n = len(b.ym_log)
+        b.send(0x07)
+        b.run(int(seconds * bench.CLOCK))
+        return b.ym_log[n:]
+
+    def test_the_stream_is_written_a_frame_a_tick(self):
+        frames = export.ym2610_frames(export.load("converge"), export.NEO_END)
+        log = self.play(idle_board(noisy=False))
+        want = [(0x24, 21), (0x25, 1), (0x27, 0x15)] + frames[0]
+        starts = []
+        for frame in frames[1:]:
+            starts.append(len(want))
+            want += [(0x27, 0x15)] + frame                    # the flag is reset, then the frame
+        want += [(0x24, 0), (0x25, 0), (0x27, 0x30)]
+        self.assertEqual({chip for _, chip, _, _ in log}, {0})
+        self.assertEqual([(r, v) for _, _, r, v in log], want)
+        loaded = log[2][0]
+        for k, at in enumerate(starts, 1):
+            self.assertAlmostEqual(log[at][0] - loaded, k * TICK, delta=2000, msg="frame %d" % k)
+
+    def test_it_leaves_the_chip_silent_and_the_timer_stopped(self):
+        b = idle_board(noisy=False)
+        self.assertGreater(len(self.play(b)), 100)
+        self.assertEqual(b.ym.audible(), [])
+        self.assertFalse(b.timer_a_flag)
+        self.assertEqual(b.violations, [])
+
+    def untouched(self, b):
+        """Sends $07 and checks that it returned with the registers, the stack, the reply and the RAM below the NMI's own two pushes unchanged."""
+        regs = dict(zip("afbcdehl", (0x5A, 0x91, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17)))
+        for k, v in regs.items():
+            setattr(b.cpu, k, v)
+        sp, ram, replies, reply = b.cpu.sp, bytes(b.ram), len(b.reply_log), b.reply
+        self.play(b)
+        self.assertEqual({k: getattr(b.cpu, k) for k in regs}, regs)
+        self.assertEqual((b.cpu.sp, b.reply, len(b.reply_log)), (sp, reply, replies))
+        changed = [bench.RAM_BASE + i for i, (old, new) in enumerate(zip(ram, b.ram)) if old != new]
+        self.assertEqual([a for a in changed if not sp - 4 <= a < sp], [])
+        self.assertEqual((b.stray_writes, b.stray_ports), ([], []))
+
+    def test_it_never_resumes_code_it_interrupted_in_rom(self):
+        # a cart's program halted in its own ROM stays halted through the eye-catcher; woken, it would run whatever the board's ROM holds at that address
+        b = idle_board(noisy=False)
+        b.cpu.pc = 0x7000                                 # past a HALT of its own, where this ROM holds nothing to come back to
+        self.untouched(b)
+        self.assertTrue(b.cpu.halted)
+        self.assertLess(b.cpu.pc, bench.RAM_BASE)
+        command(b, 0x00)
+        self.assertTrue(b.cpu.halted)
+        after_01(b)
+        self.assertEqual(b.reply, 1)
+        b.send(0x03)
+        b.run(SETTLE)
+        self.assertEqual((b.cpu.halted, b.cpu.iff1, b.reply, b.cpu.sp), (True, True, 0, 0xFFFC))
+
+    def test_it_returns_to_a_loop_parked_in_ram(self):
+        b = idle_board(noisy=False)
+        after_01(b)
+        self.untouched(b)
+        self.assertEqual((b.cpu.pc >= LOOP, b.cpu.iff1), (True, True))
+
+    def test_01_stops_it_at_once(self):
+        b = idle_board(noisy=False)
+        self.play(b, 0.3)
+        self.assertNotEqual(b.ym.audible(), [])
+        after_01(b)
+        self.assertEqual((b.reply, b.ym.audible()), (1, []))
+        n = len(b.ym_log)
+        b.run(bench.CLOCK // 10)
+        self.assertEqual(len(b.ym_log), n)
+
+    def test_03_stops_it_at_once(self):
+        b = idle_board(noisy=False)
+        self.play(b, 0.3)
+        self.assertNotEqual(b.ym.audible(), [])
+        b.send(0x03)
+        b.run(SETTLE)
+        self.assertEqual((b.cpu.halted, b.reply, b.ym.audible()), (True, 0, []))
 
 
 class Protocol(unittest.TestCase):

@@ -6,11 +6,11 @@ title = "Neo Geo (MVS and AES), 68000 side"
 arch = "m68k"
 extra_arch = ["z80"]   # the sm1 sound BIOS is Z80 code
 licence = "MPL-2.0 AND OFL-1.1"
-version = "1.0.12"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
+version = "1.0.14"   # this BIOS's own version, separate from the release's (README "Versions"); versions.lock records it with the image hashes
 released = true     # true: in the stable zip, and the version is 1.0.0 or later
 # Files outside neogeo/ listed here are inputs of this BIOS (tools/release/ci_plan.py rebuilds it when they change).
 # The last commit touching these decides "source_commit" (so regenerating after a docs-only commit is stable).
-sources = ["neogeo/bios.S", "neogeo/boot.S", "neogeo/calls.S", "neogeo/sysio.S", "neogeo/eyecatch.S", "neogeo/sfix/gen_sfix.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/fonts/PressStart2P-Regular.ttf", "neogeo/defs.inc", "neogeo/bios.ld", "neogeo/build.sh", "neogeo/sm1/sm1.S", "neogeo/sm1/sm1.ld", "neogeo/sm1/build.sh"]
+sources = ["neogeo/bios.S", "neogeo/boot.S", "neogeo/calls.S", "neogeo/sysio.S", "neogeo/eyecatch.S", "neogeo/sfix/gen_sfix.py", "branding/options/src/brand_core.py", "branding/options/src/modern_boot.py", "branding/boot/grow-modern@2x.svg", "branding/tokens.json", "branding/options/src/pixelfont.py", "branding/fonts/PressStart2P-Regular.ttf", "neogeo/defs.inc", "neogeo/bios.ld", "neogeo/build.sh", "neogeo/sm1/sm1.S", "neogeo/sm1/sm1.ld", "neogeo/sm1/build.sh", "neogeo/jingle.S", "branding/jingles/converge.json", "branding/jingles/src/export.py", "branding/jingles/src/score.py", "branding/jingles/src/synth.py"]
 pins = "neogeo/pins.toml"
 # No root_name: emulators load a neogeo.zip (MVS) or aes.zip (AES) that holds the 68000 BIOS plus companion files, so the zip root carries the two
 # containers below (tools/release/README.md). A container is written only when every member exists.

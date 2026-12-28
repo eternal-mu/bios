@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * reliaBIOS Neo Geo Z80 system BIOS (sm1), written from public documentation only.
- * Behaviour: reset to idle, NMI dispatch, command $01, $02 (reply only), every other byte but $00 and $10 the same reply, $03.
+ * Behaviour: reset to idle, NMI dispatch, command $01, $02 (reply only), every other byte but $00 and $10 the same reply, $03, and $07, which
+ * is this image's own: play the boot jingle.
  * Section names are at most 8 characters (COFF): .vect holds the vectors, .text the code and tables.
  * Hardware: port $00 command in (reading it acknowledges the NMI) and command-latch clear (write), $0C reply out,
  * $04/$05 YM2610 chip port 0 (address, data), $06/$07 chip port 1, $08 NMI on, $18 NMI off; work RAM $F800-$FFFF.
@@ -58,6 +59,8 @@ nmi_dispatch:
 	jr z,cmd_prepare_switch
 	cp 0x03
 	jr z,cmd_soft_reset
+	cp 0x07
+	jp z,cmd_jingle
 	or a			/* $00 and $10: no reply, nothing touched (the latch keeps its value) */
 	jr z,cmd_quiet
 	cp 0x10
@@ -97,6 +100,69 @@ cmd_soft_reset:
 	di
 	ld sp,STACK_TOP
 	jp start
+
+/* $07 play the boot jingle (the MVS eye-catcher's sound, neogeo/jingle.S sends it): no reply. It runs inside the NMI handler, counting frames with
+ * timer A. A loop it interrupted in RAM (a sound program parked by $01) is returned to; code it interrupted in ROM is not, since the 68000 switches
+ * the ROM under the CPU here and at the launch: the CPU halts until the next command. It uses only the shadow registers and no stack of its own, so
+ * the NMI's two pushes are the only RAM it touches. $01 and $03 stop it at once: their NMI is taken as ever and resets the stack. The stream (jingle.inc, exported from
+ * branding/jingles/ at build time) ends every register it wrote where ym_silence leaves it. */
+	.global cmd_jingle
+cmd_jingle:
+	pop af			/* the vector's push: the interrupted A and flags back */
+	ex af,af'
+	exx
+	pop hl			/* the return address, read and left where it was */
+	push hl
+	ld c,h			/* its high byte: RAM is $F8 and up */
+	ld hl,jingle_timer
+1:	in a,(P_YM0A)		/* bit 7 is the busy flag */
+	rla
+	jr c,1b
+	ld a,(hl)
+	inc hl
+	cp 0xFF			/* the end of a frame */
+	jr z,2f
+	cp 0xFE			/* the end */
+	jr z,5f
+	out (P_YM0A),a		/* address */
+	ld a,(hl)
+	inc hl
+	out (P_YM0D),a		/* data */
+	jr 1b
+2:	ld a,(hl)
+	cp 0xFE
+	jr nz,3f
+	ld hl,jingle_tail	/* after the last frame: the timer back, no tick to wait for */
+	jr 1b
+3:	in a,(P_YM0A)		/* bit 0: timer A has overflowed */
+	and 0x01
+	jr z,3b
+4:	in a,(P_YM0A)
+	rla
+	jr c,4b
+	ld a,0x27
+	out (P_YM0A),a
+	ld a,0x15		/* timer A still loaded and enabled, its flag reset */
+	out (P_YM0D),a
+	jr 1b
+5:	ld a,c
+	cp 0xF8
+	jr c,6f
+	exx
+	ex af,af'
+	retn
+6:	exx
+	ex af,af'
+	inc sp			/* drop the return address */
+	inc sp
+7:	halt
+	jr 7b
+
+jingle_timer:			/* NA = 85: a tick every 16.9 ms, an MVS frame; the stream follows with no frame end between */
+	.byte 0x24, 0x15, 0x25, 0x01, 0x27, 0x15
+	.include "jingle.inc"
+jingle_tail:
+	.byte 0x24, 0x00, 0x25, 0x00, 0x27, 0x30, 0xFE
 
 /* Silence the YM2610: every voice off, timers stopped. Waits for the busy flag before each write and after the last.
  * the write order is this image's own; the FM release and level writes go beyond the documented list so a key-off cannot leave a long tail. */

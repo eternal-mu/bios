@@ -54,8 +54,6 @@ class Font(unittest.TestCase):
 
     def test_font_is_the_brand_font_the_one_glyph_source(self):
         self.assertIs(g.FONT, g.brand.FONT)
-        for ch in g.WORD:
-            self.assertIs(g.glyph(ch), g.brand.FONT[ch])
 
     def test_font_covers_all_printable_ascii_with_true_lowercase(self):
         for code in range(0x20, 0x7F):
@@ -68,15 +66,6 @@ class Font(unittest.TestCase):
         for ch, rows in g.FONT.items():
             self.assertNotIn(tuple(rows), seen, "%r duplicates %r" % (ch, seen.get(tuple(rows))))
             seen[tuple(rows)] = ch
-
-    def test_wordmark_letters_are_the_text_glyphs(self):
-        # the same bitmap: the text tile of a letter, cropped to its ink, is what the wordmark draws for it
-        for ch, x0, x1 in g.word_layout():
-            a, _ = g.ink_cols(g.FONT[ch])
-            tile = g.font_tile(ch)
-            for y in range(g.CAP):
-                self.assertEqual([1 if tile[y][a + x] else 0 for x in range(x1 - x0 + 1)],
-                                 [1 if g.brand.word_rows()[y][x0 + x] == "X" else 0 for x in range(x1 - x0 + 1)], (ch, y))
 
 
 class Rom(unittest.TestCase):
@@ -104,106 +93,82 @@ class Rom(unittest.TestCase):
         self.assertEqual({v for r in px for v in r}, {0, 1})
 
     def test_art_tiles_are_numbered_from_first_art_and_fit(self):
-        pool, _, _ = g.build_animation()
+        pool, _ = g.build_animation()
         self.assertGreater(len(pool.tiles), 0)
         self.assertLessEqual(g.FIRST_ART + len(pool.tiles), g.TILES)
         self.assertEqual(self.tile(g.FIRST_ART + len(pool.tiles)), bytes(32))
         self.assertNotEqual(self.tile(g.FIRST_ART), bytes(32))
 
 
+def decode(rom, cells):
+    """The 320 x 224 picture of colour indexes a fix map {address: tile} shows."""
+    out = [[0] * g.SCREEN_W for _ in range(g.SCREEN_H)]
+    for address, tile in cells.items():
+        col, row = divmod(address - 0x7000, 32)
+        for y, line in enumerate(unpack(rom[tile * 32:(tile + 1) * 32])):
+            out[(row - g.TOP_ROW) * 8 + y][col * 8:col * 8 + 8] = line
+    return out
+
+
 class Animation(unittest.TestCase):
-    def test_mark_is_the_l2_geometry_when_done(self):
-        grid = g.mark_grid(10)
-        for y in range(64):
-            for x in range(64):
-                inside = any(rx <= x < rx + w and ry <= y < ry + h for rx, ry, w, h in g.RECTS)
-                self.assertEqual(grid[y][x] == 2, inside, (x, y))
+    @classmethod
+    def setUpClass(cls):
+        cls.rom = g.build_sfix()
+        cls.pool, cls.records = g.build_animation()
+        cls.paint = g.mb.Sixteen(g.LOOK)
 
-    def test_mark_starts_empty_and_only_grows(self):
-        self.assertFalse(any(any(r) for r in g.mark_grid(0)))
-        prev = 0
-        for i in range(0, 80):
-            ink = sum(v == 2 for r in g.mark_grid(i / 60) for v in r)
-            self.assertGreaterEqual(ink, prev)
-            prev = ink
+    def picture(self, widths, step):
+        cells = self.paint(widths, step, (0, 0, g.SCREEN_W, g.SCREEN_H))
+        return [[cells[x, y] for x in range(g.SCREEN_W)] for y in range(g.SCREEN_H)]
 
-    def test_bars_grow_left_to_right_from_x_4(self):
-        grid = g.mark_grid(0.2)
-        row = grid[10]
-        xs = [x for x, v in enumerate(row) if v]
-        self.assertEqual(xs[0], 4)
-        self.assertEqual(xs, list(range(xs[0], xs[-1] + 1)))
+    def shown(self, frame):
+        cells = {}
+        for record in self.records[:frame + 1]:
+            cells.update(record)
+        return decode(self.rom, cells)
 
-    def test_word_steps(self):
-        self.assertEqual(g.word_step(0.59), -1)
-        self.assertEqual([g.word_step(g.B4_WORD_T + g.B4_WORD_STEP * i) for i in range(5)], [0, 1, 2, 3, 3])
+    def writes_in(self, box):
+        """The frames after the first that write a cell touching `box`."""
+        x0, y0, x1, y1 = box
+        cells = {0x7000 + cx * 32 + g.TOP_ROW + cy for cx in range(x0 // 8, (x1 + 7) // 8) for cy in range(y0 // 8, (y1 + 7) // 8)}
+        return [f for f, record in enumerate(self.records) if f and any(a in cells for a, _ in record)]
 
-    def test_word_rises_one_font_pixel_per_step_and_fits_its_region(self):
-        def top(k):
-            return next(y for y, r in enumerate(g.word_grid(k)) if any(r))
-        self.assertEqual([top(k) - top(3) for k in range(4)], [3 * g.WORD_SCALE - i * g.WORD_SCALE for i in range(4)])
-        for k in range(4):
-            bottom = max(y for y, r in enumerate(g.word_grid(k)) if any(r))
-            self.assertLess(bottom, g.WORD_ROWS * 8)
-            xs = [x for r in g.word_grid(k) for x, v in enumerate(r) if v]
-            self.assertLess(max(xs), g.WORD_COLS * 8)
+    def test_replayed_records_end_at_the_finished_picture(self):
+        final = tuple(r[2] for r in g.brand.RECTS)
+        self.assertEqual(self.shown(g.FRAMES - 1), self.picture(final, 3))
 
-    def test_every_pair_has_the_same_gap_in_the_tiles(self):
-        grid = g.word_grid(3)
-        cols = [any(r[x] for r in grid) for x in range(len(grid[0]))]
-        first, last = cols.index(True), len(cols) - 1 - cols[::-1].index(True)
-        runs, n = [], 0
-        for c in cols[first:last + 1]:
-            if c:
-                if n:
-                    runs.append(n)
-                n = 0
-            else:
-                n += 1
-        self.assertEqual(runs, [g.WORD_GAP * g.WORD_SCALE] * (len(g.WORD) - 1))   # one equal gap per pair, none inside a letter
-        self.assertEqual(last + 1 - first, g.WORD_FONT_W * g.WORD_SCALE)
+    def test_the_first_record_is_the_bare_ground_and_frames_in_between_match_the_brand_states(self):
+        states = g.mb.states(g.FPS)
+        for f in (0, 1, 12, 36, 44):
+            self.assertEqual(self.shown(f), self.picture(*states[f]), f)
 
-    def test_word_tiles_are_the_brand_wordmark(self):
-        rows = g.brand.word_rows()
-        self.assertEqual(g.WORD_GAP, g.brand.WORD_GAP)
-        self.assertEqual(g.WORD_FONT_W, len(rows[0]))
-        grid = g.word_grid(3)
-        top = g.WORD_DY
-        for y in range(7):
-            got = "".join("X" if grid[top + y * g.WORD_SCALE][g.WORD_DX + x * g.WORD_SCALE] else "." for x in range(g.WORD_FONT_W))
-            self.assertEqual(got, rows[y])
+    def test_the_word_changes_on_the_brand_beats(self):
+        self.assertEqual(self.writes_in(g.mb.regions(g.LOOK)[1]), [36, 44, 51, 59])
+        for f, k in zip((36, 44, 51, 59), range(4)):
+            beat = g.BEAT_WORD_T + k * g.BEAT_WORD_STEP
+            self.assertEqual(f, math.ceil(beat * 60))
 
-    def test_word_is_horizontally_centred(self):
-        xs = [x for r in g.word_grid(3) for x, v in enumerate(r) if v]
-        left = g.WORD_COL * 8 + min(xs)
-        right = g.WORD_COL * 8 + max(xs) + 1
-        self.assertLessEqual(abs((left + right) / 2 - g.SCREEN_W / 2), 1)
-
-    def test_mark_is_horizontally_centred(self):
-        self.assertEqual(g.MARK_COL * 8 + 32, g.SCREEN_W // 2)
-
-    def test_schedule_ends_on_the_last_change_frame_then_holds(self):
-        pool, recs, _ = g.build_animation()
-        self.assertEqual(len(recs), g.FRAMES)
-        steps = [k for k, _ in recs]
-        self.assertEqual(steps[0], -1)
-        self.assertEqual(steps[-1], 3)
-        self.assertEqual(steps.index(3), g.FRAMES - 1)    # the last record is the word's last step; the BIOS holds it HOLD more blanks
-        marks = [m for _, m in recs]
-        self.assertEqual(marks[marks.index(marks[-1]):], [marks[-1]] * (g.FRAMES - marks.index(marks[-1])))   # the bars are done before the word
+    def test_the_bars_start_at_once_and_stop_with_the_last_bar(self):
+        box = g.mb.regions(g.LOOK)[0]
+        frames = self.writes_in((box[0][0], box[0][1], box[3][2], box[3][3]))
+        self.assertEqual(frames[0], 1)
+        self.assertLessEqual(frames[-1], g.beat_frame(g.BEAT_BAR_STAGGER * 3 + g.BEAT_BAR_GROW))
 
     def test_boot_length_is_the_full_animation_plus_half_a_second(self):
         self.assertEqual((g.FRAMES, g.HOLD, g.BOOT_FRAMES), (60, 30, 90))
-        self.assertEqual(g.HOLD, g.FPS // 2)              # about 0.5 s
-        self.assertGreaterEqual(g.BOOT_FRAMES, g.beat_frame(g.BEAT_WORD_T + 3 * g.BEAT_WORD_STEP) + g.HOLD)   # never shorter than the brand length
+        self.assertEqual(len(self.records), g.FRAMES)
+        self.assertEqual(g.HOLD, g.FPS // 2)
         self.assertLess(g.BOOT_FRAMES, 700 - 250)         # the hand-off limit, with the MVS self-test frames before it
 
-    def test_boot_animation_is_not_compressed(self):
-        # one record per brand frame: frame f shows the mark at brand time f/60, the same mapping the brand's own retro frames use
-        _, recs, _ = g.build_animation()
-        self.assertEqual(recs[0][1], [g.BLANK] * 64)       # frame 0: no bar yet
-        self.assertNotEqual(recs[1][1], [g.BLANK] * 64)    # the bars start on the very next frame, as in the brand
-        self.assertEqual(recs[-1][1], recs[g.beat_frame(g.BEAT_BAR_STAGGER * 3 + g.BEAT_BAR_GROW)][1])   # the mark finishes with the last bar
+    def test_records_stay_on_the_visible_map_with_numbered_tiles(self):
+        valid = {g.BLANK} | set(range(g.FIRST_ART, g.FIRST_ART + len(self.pool.tiles)))
+        visible = {0x7000 + c * 32 + r for c in range(40) for r in range(g.TOP_ROW, g.TOP_ROW + 28)}
+        for record in self.records:
+            self.assertTrue({a for a, _ in record} <= visible)
+            self.assertTrue({t for _, t in record} <= valid)
+
+    def test_a_frame_after_the_first_writes_little_enough_for_the_blank(self):
+        self.assertLess(max(len(r) for r in self.records[1:]), 160)   # about 50 cycles a cell: under 11 scan lines
 
     def test_brand_timings_come_from_the_brand_source(self):
         for name, val in (("BAR_STAGGER", "0.08"), ("BAR_GROW", "0.3"), ("WORD_T", "0.6"), ("WORD_STEP", "0.125")):
@@ -211,47 +176,6 @@ class Animation(unittest.TestCase):
             self.assertEqual(g.brand_constant(name), g.Fraction(str(getattr(g.brand, name))), name)
         with self.assertRaises(AttributeError):
             g.brand_constant("NOT_THERE")
-
-    def test_beat_frames_equal_the_brand_beats_times_60(self):
-        # The eye-catcher's word steps are the brand's word beats (jingles' "word", "word+0.125", ... at 60 fps): a beat on a frame edge
-        # is on that frame exactly, a beat between two frames on the next one.
-        _, recs, _ = g.build_animation()
-        first = {k: next(f for f, (s, _) in enumerate(recs) if s == k) for k in range(4)}
-        for k in range(4):
-            beat = g.BEAT_WORD_T + k * g.BEAT_WORD_STEP                  # seconds, exact
-            self.assertEqual(first[k], math.ceil(beat * 60), "word step %d" % k)
-            self.assertLess(first[k] - beat * 60, 1)                     # never a whole frame late
-            self.assertGreaterEqual(first[k], beat * 60)                 # never early
-        self.assertEqual((first[0], first[2]), (36, 51))                 # the beats on frame edges: 0.6 s and 0.85 s
-        self.assertEqual((first[1], first[3]), (44, 59))                 # 43.5 and 58.5, rounded up
-        for i, (_, y, _, _) in enumerate(g.RECTS):                       # a bar shows ink within 3 frames of its start beat, never before it
-            start = i * g.BEAT_BAR_STAGGER * 60
-            f = next(f for f in range(g.FRAMES) if any(g.mark_grid(f / 60)[y]) and any(g.mark_grid(f / 60)[y][g.RECTS[i][0]:]))
-            self.assertGreaterEqual(f, int(start), "bar %d" % i)
-            self.assertLess(f - start, 3, "bar %d" % i)
-        self.assertEqual(g.word_step_frame(35), -1)
-        self.assertEqual([g.word_step_frame(f) for f in (36, 43, 44, 50, 51, 58, 59, 89)], [0, 0, 1, 1, 2, 2, 3, 3])
-
-    def test_frame_steps_agree_with_the_brand_float_formula(self):
-        # the brand's retro frame() computes min(3, int((t - WORD_T) / WORD_STEP)) in floats at t = f/60
-        for f in range(g.BOOT_FRAMES):
-            t = f / 60
-            brand = -1 if t < g.B4_WORD_T else min(3, int((t - g.B4_WORD_T) / g.B4_WORD_STEP))
-            self.assertEqual(g.word_step_frame(f), brand, f)
-
-    def test_records_use_only_numbered_tiles(self):
-        pool, recs, maps = g.build_animation()
-        valid = {g.BLANK} | set(range(g.FIRST_ART, g.FIRST_ART + len(pool.tiles)))
-        for _, m in recs:
-            self.assertEqual(len(m), 64)
-            self.assertTrue(set(m) <= valid)
-        for m in maps:
-            self.assertEqual(len(m), g.WORD_COLS * g.WORD_ROWS)
-            self.assertTrue(set(m) <= valid)
-
-    def test_partial_bar_ends_stay_few(self):
-        pool, _, _ = g.build_animation()
-        self.assertLess(len(pool.tiles), 300)
 
 
 class Colours(unittest.TestCase):
@@ -267,18 +191,22 @@ class Colours(unittest.TestCase):
         t = json.load(open(path))
         pal = t["palette"]
         self.assertEqual((g.P_MARK, g.P_ACCENT, g.P_GROUND, g.P_WORD), (pal["primary"], pal["accent"], pal["dark"], pal["light"]))
-        self.assertEqual([tuple(b[k] for k in "xywh") for b in t["grid"]["bars"]], g.RECTS)
+        self.assertEqual([tuple(b[k] for k in "xywh") for b in t["grid"]["bars"]], g.brand.RECTS)
 
 
 class Include(unittest.TestCase):
     def test_include_is_generated_not_committed(self):
         self.assertFalse(os.path.exists(os.path.join(ROOT, "neogeo", "eyecatch_data.inc")))   # build.sh writes it into its temp dir
 
-    def test_include_has_one_record_per_frame_and_hides_the_word_at_first(self):
+    def test_include_has_one_record_per_frame_and_sixteen_colours(self):
         inc = g.build_inc()
         self.assertIn("EC_FRAMES,    %d" % g.FRAMES, inc)
         self.assertIn("EC_HOLD,      %d" % g.HOLD, inc)
-        self.assertEqual(inc.count("\t.word\t-1, 0x0000"), g.beat_frame(g.BEAT_WORD_T))      # frames 0-35: no word yet
+        lines = inc.split("eyec_palette:\n")[1].split("eyec_frames:")[0]
+        words = [int(w, 16) for w in lines.replace(".word", "").replace("\n", ",").split(",") if w.strip()]
+        self.assertEqual(words, [g.ng_colour(c) for c in g.mb.Sixteen(g.LOOK).table])
+        self.assertEqual(words[0], g.ng_colour(g.hex2rgb(g.P_GROUND)))   # the backdrop is the brand's dark
+        self.assertEqual(inc.count("/* frame "), g.FRAMES)
 
 
 if __name__ == "__main__":

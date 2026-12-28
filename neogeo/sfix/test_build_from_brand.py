@@ -10,6 +10,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BRAND = os.path.join("branding", "options", "src", "brand_core.py")
+EXPORT = os.path.join("branding", "boot", "grow-modern@2x.svg")      # the modern startup's wordmark and places
 
 
 def toolchain():
@@ -17,20 +18,24 @@ def toolchain():
     return all(subprocess.run([os.path.join(ROOT, "build", "toolchains.sh"), arch], capture_output=True).returncode == 0 for arch in ("m68k", "z80"))
 
 
-def build(tmp, name, edit=None):
-    """Copy build/, neogeo/ and the brand source to tmp/name, apply edit(text) -> text to the brand source, build; returns the out dir."""
+def build(tmp, name, edit=None, source=BRAND):
+    """Copy build/, neogeo/ and the brand sources to tmp/name, apply edit(text) -> text to `source`, build; returns the out dir."""
     top = os.path.join(tmp, name)
     shutil.copytree(os.path.join(ROOT, "build"), os.path.join(top, "build"))
     shutil.copytree(os.path.join(ROOT, "neogeo"), os.path.join(top, "neogeo"), ignore=shutil.ignore_patterns("prebuilt", "__pycache__"))
-    for d in (os.path.join("branding", "options", "src"), os.path.join("branding", "fonts")):
+    for d in (os.path.join("branding", "options", "src"), os.path.join("branding", "fonts"), os.path.join("branding", "jingles", "src")):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "*.html", "*.md", "test_*"))
-    with open(os.path.join(ROOT, BRAND)) as f:
+    shutil.copy(os.path.join(ROOT, "branding", "jingles", "converge.json"), os.path.join(top, "branding", "jingles"))   # sm1's boot jingle
+    for name_in_brand in ("tokens.json", os.path.relpath(EXPORT, "branding")):
+        os.makedirs(os.path.dirname(os.path.join(top, "branding", name_in_brand)), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, "branding", name_in_brand), os.path.join(top, "branding", name_in_brand))
+    with open(os.path.join(ROOT, source)) as f:
         text = f.read()
     if edit:
         new = edit(text)
         assert new != text, "the edit did not change the brand source"
         text = new
-    with open(os.path.join(top, BRAND), "w") as f:
+    with open(os.path.join(top, source), "w") as f:
         f.write(text)
     out = os.path.join(tmp, name + "-out")
     subprocess.run([os.path.join(top, "neogeo", "build.sh"), out], check=True, capture_output=True)
@@ -57,9 +62,13 @@ class BuiltFromBrand(unittest.TestCase):
         out = build(self.tmp, "timing", lambda t: t.replace("WORD_STEP = 0.125", "WORD_STEP = 0.2"))
         self.assertNotEqual(read(out, "mvs.bin"), read(self.base, "mvs.bin"))
 
-    def test_a_brand_kerning_change_changes_the_fix_rom_and_the_bios(self):
-        out = build(self.tmp, "kerning", lambda t: t.replace("WORD_GAP = 1 ", "WORD_GAP = 0 "))
+    def test_a_wordmark_change_changes_the_fix_rom_and_the_bios(self):
+        out = build(self.tmp, "word", lambda t: t.replace('translate(217.26 286.0)', 'translate(217.26 290.0)'), EXPORT)
         self.assertNotEqual(read(out, "sfix.bin"), read(self.base, "sfix.bin"))
+        self.assertNotEqual(read(out, "mvs.bin"), read(self.base, "mvs.bin"))
+
+    def test_a_brand_colour_changes_the_built_bios(self):
+        out = build(self.tmp, "colour", lambda t: t.replace("#54CC71", "#FFCC71"), os.path.join("branding", "tokens.json"))
         self.assertNotEqual(read(out, "mvs.bin"), read(self.base, "mvs.bin"))
 
     def test_the_committed_prebuilt_images_are_the_build_of_the_brand_source(self):

@@ -76,3 +76,4 @@
 	.include "calls.S"
 	.include "sysio.S"
 	.include "eyecatch.S"
+	.include "jingle.S"

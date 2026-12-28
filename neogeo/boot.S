@@ -393,11 +393,14 @@ run_eyecatch:
 	bsr	lsp_1st
 	bsr	scb1_fill                  /* the set-up frame's one SCB1 fill */
 	bsr	palette_clear
-	bsr	boot_palette
+	bsr	eyecatch_palette
+.ifdef MVS
+	bsr	jingle_cue                 /* the start-up's sound (jingle.S) */
+.endif
 	bsr	eyecatch
 	bsr	fix_clear
 	bsr	lsp_1st
-	bsr	boot_unpalette
+	bsr	eyecatch_unpalette
 	moveq	#0,%d0
 	move.b	%d0,LATCH_CRTFIX
 	move.b	#2,BIOS_SYSTEM_MODE

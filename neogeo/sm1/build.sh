@@ -3,7 +3,7 @@
 # Builds sm1.sm1 (131072 bytes: the Z80 code area from sm1.S, padded with $FF) with GNU binutils for the Z80 (z80-unknown-coff), through the
 # shared build/z80.mk and build/toolchains.sh (BINUTILS_PREFIX overrides). KEEP_ELF=<dir> also keeps sm1.elf for nm.
 # neogeo/build.sh calls this and publishes the result as prebuilt/sm1.bin, which ./check.sh gates (build, built == prebuilt, repro, manifest).
-# Self-contained on purpose: build/repro.sh copies only the BIOS dir and build/, so nothing here may reach into tools/.
+# Self-contained on purpose: build/repro.sh copies only the BIOS dir, build/ and the branding files it lists, so nothing here may reach into tools/.
 # Usage: build.sh [outdir]   (default: ./out next to this script; nothing is written under prebuilt/).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,8 @@ out="${1:-$here/out}"
 mkdir -p "$out"
 tmp="$(mktemp -d)"
 trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
-make -s -f "$root/build/z80.mk" PREFIX="$pre" NAME=sm1 SRC="$here/sm1.S" LDS="$here/sm1.ld" OUT="$tmp" INC="$here" DEFS="${DEFS:-}"
+python3 -I "$root/branding/jingles/src/export.py" ym2610 "$tmp/jingle.inc"   # the boot jingle ($07), from branding/jingles/, never committed
+make -s -f "$root/build/z80.mk" PREFIX="$pre" NAME=sm1 SRC="$here/sm1.S" LDS="$here/sm1.ld" OUT="$tmp" INC="$tmp" DEFS="${DEFS:-}"
 python3 -I - "$tmp/sm1.bin" "$out/sm1.sm1" <<'PY'
 import sys
 d = open(sys.argv[1], "rb").read()
