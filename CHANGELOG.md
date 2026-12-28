@@ -4,6 +4,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### lynx 1.0.2
+- Games now start on more emulators
+
 ### intv 0.5.0
 - Game card pictures now load; the startup picture stays still
 

@@ -5,15 +5,15 @@
       "file": "lynxboot.bin",
       "licence": "MPL-2.0",
       "region": "",
-      "sha256": "6f927892a2c3e80c57d4a3b910d4542a5ebbfe6ed13a1df97eccaa05a605122d",
+      "sha256": "773e8ab0b9290bec8492e546d9804e2f8dffd55b93cd0d9b068dc64e5db51983",
       "size": 512,
-      "sources_sha256": "e69d263e73fbe54bbcd8a8f9ce901c8214b485a7d74e7df9e4b6fc70f9d66514",
+      "sources_sha256": "53c3a9e3e6735c5a08e2ff3afb18d6c20c88982950286f133266f8d2731b3cfa",
       "system": "lynx"
     }
   ],
   "licence": "MPL-2.0",
   "schema_version": 1,
-  "sources_sha256": "e69d263e73fbe54bbcd8a8f9ce901c8214b485a7d74e7df9e4b6fc70f9d66514",
+  "sources_sha256": "53c3a9e3e6735c5a08e2ff3afb18d6c20c88982950286f133266f8d2731b3cfa",
   "title": "Atari Lynx boot ROM (65C02)",
-  "version": "1.0.1"
+  "version": "1.0.2"
 }

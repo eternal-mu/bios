@@ -17,7 +17,7 @@
 "disksys.bin" = "600fc2b91386d9fdb5211b2b3cfa35add92d35f0d1b3a02e3da1ac7961dde243"
 
 [lynx.sha256]
-"lynxboot.bin" = "6f927892a2c3e80c57d4a3b910d4542a5ebbfe6ed13a1df97eccaa05a605122d"
+"lynxboot.bin" = "773e8ab0b9290bec8492e546d9804e2f8dffd55b93cd0d9b068dc64e5db51983"
 
 [neogeo.sha256]
 "aes-as.bin" = "412d81c5ef4a2c573ec3d3cd7f1adf787900adcd38a8c9761c8553514c7b47d1"

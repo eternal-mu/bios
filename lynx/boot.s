@@ -86,7 +86,7 @@ restart2:
     tya                 ; Y is 0 after the delay and after the picture
     jsr seek
 
-.res $4A - (* - start)
+.res $4A - (* - start), $EA      ; restart2 runs through this gap: a documented NOP, never $FF filler (cores disagree on its length)
 
 ; $FE4A: read one frame to (ptr), run $0200 when its last byte is zero, else restart from cart address 0. Never returns.
 frame:

@@ -3,6 +3,7 @@
 
 An MPL-2.0-licensed 512-byte replacement for `lynxboot.img`, the file the Beetle Lynx core needs before it starts any cart. Its whole job: read the cart's
 encrypted loader, decrypt it, store it at `$0200`, jump there. No game-callable services, no boot screen, so no boot delay (the repo's boot-length rule, `CONTRIBUTING.md`).
+No boot sound either: the jingle goes with a startup picture, and there is none (`branding/jingles/README.md`).
 
 | File | What |
 |---|---|
@@ -15,7 +16,7 @@ There is no `pins.toml`: the fixed addresses are the vectors and the two entry p
 
 ## The ROM
 
-503 of the 504 bytes are used (code 452 plus the 51-byte public modulus, `$FF` fill after). The modulus is the Lynx's public cartridge-signature key, a published interoperability constant kept for compatibility, not vendor code (the open Lynx encryption tools and emulator sources carry it); without it no cart decrypts. The matching private key is not in this repo: `testcarts/lynx/lynxcart.py` fetches it at build time, and the file it fetches states no licence. The ROM draws no boot screen (the boot-length rule does not apply); its only waits are the pacing that keeps the hand-off at a fixed tick, the wait for a place in the video frame before a loader's later frame, and the idle after a bad count byte.
+503 of the 504 bytes are used (code 452 plus the 51-byte public modulus, `$FF` fill after). No path runs through filler (`test_filler.py`): the one gap the code falls through, before the frame loader, is a `NOP`. The modulus is the Lynx's public cartridge-signature key, a published interoperability constant kept for compatibility, not vendor code (the open Lynx encryption tools and emulator sources carry it); without it no cart decrypts. The matching private key is not in this repo: `testcarts/lynx/lynxcart.py` fetches it at build time, and the file it fetches states no licence. The ROM draws no boot screen (the boot-length rule does not apply); its only waits are the pacing that keeps the hand-off at a fixed tick, the wait for a place in the video frame before a loader's later frame, and the idle after a bad count byte.
 
 - **Reset:** timers 0 and 2 as the line and frame timers, display on at `$2000`, palette, IODIR 3; then RAM `$0000-$FFFF` is cleared with Mikey and Suzy unmapped (the last write, to MAPCTL, maps them back); on power-on the clear runs first and the timers and display are set up after it; then it seeks cart address 0 and reads one frame to `$0200`. The clear, the reads and the decrypt (a trial subtraction costs the same whether it borrows or not) are paced to fixed tick counts.
 - **Decrypt:** `block^3 mod N` as two bit-serial modular multiplies (double, reduce, add, reduce, most significant bit first), all in the zero page. No Suzy math, so the math registers keep their power-on values. A block at or above N, a count byte outside 1 to 5 and a last plaintext byte that is not zero all start the boot again from cart address 0.
