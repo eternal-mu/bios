@@ -19,10 +19,14 @@ Tokens: `tokens.json`, `tokens.css` (`--rb-*`).
 
 ## Retro or modern
 
-- **Retro** (pixel mark, pixel wordmark, hard edges): anything that runs on or near the hardware: the boot screen, in-BIOS text,
-  favicons and other icons at 48 px and under, terminals, release banners in plain text contexts. Scale only by whole multiples.
-- **Modern** (rounded bars, gradient and glow on dark, RB Sans wordmark): the web, documents, the README, social cards, the app icon
-  (`icons/apple-touch-icon.png`), and anything printed or shown large.
+- **Startup screens:** a system that can show smooth edges and the gradient uses the modern startup (rounded bars, gradient and glow on
+  a dark ground with a soft center light, RB Sans wordmark); the others use the retro one. Same length, beats and hold either way. What a
+  modern system can't show is dropped in this order: the center light, the glow, the gradient's finest steps; never the smooth edges or
+  the RB Sans wordmark. `options/src/modern_boot.py` draws it for any picture size; each BIOS only turns that picture into its own format.
+- **Retro** (pixel mark, pixel wordmark, hard edges): the other startups, all other text a BIOS draws, favicons and other icons at 48 px
+  and under, terminals, release banners in plain text contexts. Scale only by whole multiples.
+- **Modern** (rounded bars, gradient and glow on dark, RB Sans wordmark): those startups, the web, documents, the README, social cards, the app
+  icon (`icons/apple-touch-icon.png`), and anything printed or shown large.
 - Don't mix the two in one lockup.
 
 ## Files

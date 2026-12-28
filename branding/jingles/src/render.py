@@ -28,6 +28,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import measure  # noqa: E402
+from score import (ATTACK, BEATS, FMS, REL_DB, REL_TAU, RING, SN_CLK, SQUARES, release_len, YM_CLK, at, atten_db, fm_fnum, hz, load, names,  # noqa: E402
+                   sn_period, ssg_period)
 
 SR = 48000
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,65 +38,8 @@ AUDIO = os.path.join(ROOT, "audio")
 PEAK_DBFS = -3.0
 FRAME = 1 / 60
 
-# The Grow animation's beats, from branding/options/src/make_options.py (test_render.py checks they still match):
-# retro frame(): bar i grows from i*0.08 for 0.3 s with an ease-out; the word fades up in 4 steps of 0.125 s from WORD_T.
-# modern_boot(): bar i grows from 0.1 + i*0.1 for 0.55 s; the word fades and rises from 0.85 for 0.5 s.
-BEATS = {
-    "retro": {"bar0": 0.0, "bar1": 0.08, "bar2": 0.16, "bar3": 0.24, "settle": 0.54, "word": 0.6, "word_end": 0.975},
-    "modern": {"bar0": 0.1, "bar1": 0.2, "bar2": 0.3, "bar3": 0.4, "settle": 0.95, "word": 0.85, "word_end": 1.35},
-}
-
-SN_CLK = 3579545           # ColecoVision SN76489: f = clk / (32 N), N 1..1023
-YM_CLK = 8000000           # Neo Geo YM2610: SSG f = clk / (64 TP), TP 1..4095; FM f = fnum * 2^(block-1) * clk/144 / 2^20
 CHIPS = ("ym2610", "sn76489")
-SQUARES = ("sq1", "sq2", "sq3")
-FMS = ("fm1", "fm2", "fm3", "fm4")
 MODERN = ("pad", "bell", "pluck")
-NOTE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-
-
-def hz(pitch, cents=0.0):
-    m = re.fullmatch(r"([A-G])(#|b)?(-?\d)", pitch)
-    if not m:
-        raise ValueError(f"bad pitch {pitch!r}")
-    midi = 12 * (int(m.group(3)) + 1) + NOTE[m.group(1)] + {"#": 1, "b": -1, None: 0}[m.group(2)]
-    return 440.0 * 2 ** ((midi - 69 + cents / 100) / 12)
-
-
-def at(start, look):
-    if isinstance(start, (int, float)):
-        return float(start)
-    m = re.fullmatch(r"(\w+)([+-][\d.]+)?", start)
-    if not m or m.group(1) not in BEATS[look]:
-        raise ValueError(f"bad start {start!r}")
-    return BEATS[look][m.group(1)] + float(m.group(2) or 0)
-
-
-# --- chip quantization -------------------------------------------------------------------------------------------
-
-def sn_period(f):
-    n = round(SN_CLK / (32 * f))
-    if not 1 <= n <= 1023:
-        raise ValueError(f"{f:.1f} Hz is outside the SN76489 range (N={n})")
-    return n
-
-
-def ssg_period(f):
-    tp = round(YM_CLK / (64 * f))
-    if not 1 <= tp <= 4095:
-        raise ValueError(f"{f:.1f} Hz is outside the SSG range (TP={tp})")
-    return tp
-
-
-def fm_fnum(f):
-    """(fnum, block) with the largest F-number under 2048: the finest pitch step the chip offers."""
-    for block in range(8):
-        fnum = round(f * 144 * 2 ** 20 / YM_CLK / 2 ** (block - 1))
-        if fnum < 2048:
-            return fnum, block
-    raise ValueError(f"{f:.1f} Hz is above the FM range")
-
-
 def chip_hz(f, chip, voice):
     if voice in FMS:
         fnum, block = fm_fnum(f)
@@ -102,13 +47,6 @@ def chip_hz(f, chip, voice):
     if chip == "sn76489":
         return SN_CLK / (32 * sn_period(f))
     return YM_CLK / (64 * ssg_period(f))
-
-
-def atten_db(level):
-    """A 0..1 level as the chip's 4-bit attenuation, in 2 dB steps (0 = loudest, 15 = off); returns steps."""
-    if level <= 0:
-        return 15
-    return min(15, max(0, round(-20 * math.log10(level) / 2)))
 
 
 # --- oscillators -------------------------------------------------------------------------------------------------
@@ -177,15 +115,8 @@ def fm_voice(f, n, e):
 # last chord, the room and the closing low-pass all decay to silence before it ends.
 
 MODERN_TAIL = 0.6       # s of tail after the score's length: the file is length + MODERN_TAIL long
-REL_TAU = 0.15          # s, exponential release time constant after a note's len
-REL_DB = -62.0          # a release is rendered until it is this far down, then a 10 ms raised cosine takes it to 0
 LUFS_TARGET = -16.0     # integrated loudness of a modern render
-TRUE_PEAK_MAX = -6.3    # dBFS; true-peak ceiling (0.3 dB under the -6 dBTP target: headroom for the lossy encode)
-ATTACK = {"pad": 0.15, "bell": 0.012, "pluck": 0.006}
-
-
-def release_len():
-    return REL_TAU * math.log(10 ** (-REL_DB / 20))
+TRUE_PEAK_MAX = -6.3    # dBFS; true-peak ceiling (0.3 dB under the -6 dBTP target: margin for the lossy encode)
 
 
 def modern_env(n, n_rel, attack, ring):
@@ -206,13 +137,13 @@ def soft_note(f, n, e, voice):
     w = 2 * np.pi * f * t + 2 * np.pi * ((f * 0.6180339887) % 1)  # a per-pitch start phase: chord notes don't peak together
     if voice == "pad":  # a sine, a quieter one a few cents up (slow, shallow beating) and a soft octave
         s = (np.sin(w) + 0.3 * np.sin(w * 1.0015) + 0.12 * np.sin(2 * w)) / 1.42
-        ring = e.get("ring", 1.8)
+        ring = e.get("ring", RING["pad"])
     elif voice == "bell":  # soft mallet: harmonic FM that settles to a sine, one quick inharmonic shimmer
         s = np.sin(w + 0.7 * np.exp(-t / 0.08) * np.sin(w)) + 0.1 * np.exp(-t / 0.12) * np.sin(2.76 * w)
-        ring = e.get("ring", 1.3)
+        ring = e.get("ring", RING["bell"])
     elif voice == "pluck":  # sine with a short, quiet second harmonic
         s = np.sin(w) + 0.2 * np.exp(-t / 0.04) * np.sin(2 * w)
-        ring = e.get("ring", 0.35)
+        ring = e.get("ring", RING["pluck"])
     else:
         raise ValueError(f"unknown modern voice {voice!r}")
     return s * modern_env(n, n_rel, e.get("attack", ATTACK[voice]), ring) * e["level"]
@@ -249,15 +180,6 @@ def closing_lowpass(x, t0, f0=9000.0, f1=1200.0):
 
 
 # --- scores ------------------------------------------------------------------------------------------------------
-
-def load(name):
-    with open(os.path.join(ROOT, f"{name}.json")) as f:
-        return json.load(f)
-
-
-def names():
-    return sorted(p[:-5] for p in os.listdir(ROOT) if p.endswith(".json"))
-
 
 def validate(score, name="score"):
     """Hard constraints; raises ValueError. Returns a list of the problems found (empty when fine)."""

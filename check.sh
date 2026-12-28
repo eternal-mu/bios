@@ -103,12 +103,13 @@ if [ "$run_tests" = 1 ]; then
   python3 -W ignore::ResourceWarning -m unittest discover -s neogeo/zoom -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s coleco -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s intv -p 'test_*.py' || fail=1
+  python3 -W ignore::ResourceWarning -m unittest discover -s lynx -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s saturn -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s ps1 -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s testcarts/fds -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s branding/options/src -p 'test_*.py' || fail=1
   python3 -W ignore::ResourceWarning -m unittest discover -s branding/src -p 'test_*.py' || fail=1
-  python3 -W ignore::ResourceWarning -m unittest discover -s branding/jingles/src -p 'test_*.py' || fail=1
+  python3 -W ignore::ResourceWarning -m unittest discover -s branding/jingles/src -p 'test_[es]*.py' || fail=1   # test_render.py wants numpy
 fi
 [ "$fail" = 0 ] && echo "check: ok" || { echo "check: FAILED" >&2; exit 1; }

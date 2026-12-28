@@ -4,13 +4,13 @@ static index.html. Our own prebuilt images and the repo's own test carts only, o
 
   python3 -I tools/emuboot/gallery.py --out DIR [--only NAME ...] [--max-seconds N] [--root DIR]
 
-Libretro systems (every BIOS except Neo Geo) run through the emuboot host with video and audio sinks; Neo Geo runs on MAME (Geolith draws this BIOS's start
-screen black), dumping each frame from Lua and the sound through -wavwrite. A clip ends 0.5 s after the cart reports its pass marker (the hand-off happened and the cart runs; a power-up RAM pattern can fake a hand-off byte, not the pass marker) (Neo Geo ends at the pass marker: the cart's next request starts the eye-catcher again; a system with no readable result block runs a fixed time). Clips whose pictures are identical to an earlier variant of the same system are skipped and listed.
+Libretro systems (every BIOS except Neo Geo) run through the emuboot host with video and audio sinks (those with no hand-off cart in the boot checks: gallery_hosts.py, with an empty drive or our own disc or cart); Neo Geo runs on MAME, dumping each frame from Lua and the sound through -wavwrite. A clip ends 0.5 s after the cart reports its pass marker (the hand-off happened and the cart runs; a power-up RAM pattern can fake a hand-off byte, not the pass marker) (Neo Geo ends at the pass marker: the cart's next request starts the eye-catcher again; a system with no readable result block runs a fixed time). The png is the finished picture: the first one that holds still before a program takes the screen over, else the last. Clips whose pictures are identical to an earlier variant of the same system are skipped and listed.
 Re-run after a release; `--max-seconds` shortens every clip (the smoke test uses 1).
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime
 import hashlib
 import html
@@ -29,6 +29,7 @@ if __package__ in (None, ""):      # run as a script: put tools/ first, like emu
     __package__ = "emuboot"
 
 from . import generic, neogeo, provision, runner
+from .gallery_hosts import HOSTS
 from .libretro import Core, EmuError, MEMORY_SYSTEM_RAM
 
 MIN_SECONDS = 2.5           # a core that runs the cart at once (a result block already set at frame 1) still shows the BIOS's own animation: never cut a clip shorter
@@ -43,6 +44,7 @@ NO_SCREEN = {"lynx": "no boot screen: the 512-byte boot ROM draws nothing and ad
              "a7800-pal": "no boot screen: PAL plays no animation and hands off after about 3 frames"}
 NEOGEO_FPS = 59.1856
 MAX_SECONDS = 30.0
+STILL_FRAMES = 20           # a picture that holds this long is finished, not a step of the animation
 
 
 class RecordError(Exception):
@@ -81,8 +83,64 @@ def encode(video_raw: str, audio_raw: Optional[str], width: int, height: int, fp
     subprocess.run(cmd, check=True)
 
 
-def poster(mp4: str, png: str, at: float) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % at, "-i", mp4, "-frames:v", "1", png], check=True)
+def is_flat(frame: bytes) -> bool:
+    """One colour all over."""
+    return frame == frame[:4] * (len(frame) // 4)
+
+
+def still_index(keys: list, flat: set, takeover: bool) -> int:
+    """The frame of the finished picture. keys: what each frame shows; flat: the keys of one-colour frames. With a takeover (a program gets the
+    screen later) it is the first picture that holds for STILL_FRAMES; otherwise, or if none does, the last picture."""
+    if takeover:
+        start = 0
+        for i in range(1, len(keys) + 1):
+            if i == len(keys) or keys[i] != keys[start]:
+                if i - start >= STILL_FRAMES and keys[start] not in flat:
+                    return i - 1
+                start = i
+    return next((i for i in range(len(keys) - 1, -1, -1) if keys[i] not in flat), len(keys) - 1)
+
+
+class Film:
+    """The frames of one recording. Equal frames are kept once; a frame of another size than the usual one (a mode change) plays black."""
+
+    def __init__(self):
+        self.keys: list = []
+        self.frames: Dict[Tuple[int, int, bytes], bytes] = {}
+
+    def add(self, width: int, height: int, px: bytes) -> None:
+        key = (width, height, hashlib.sha256(px).digest())
+        self.frames.setdefault(key, px)
+        self.keys.append(key)
+
+    def digest(self) -> str:
+        h = hashlib.sha256()
+        for k in self.keys:
+            h.update(k[2])
+        return h.hexdigest()[:16]
+
+    def lit(self, over: int = 0) -> bool:
+        """Some frame shows a colour channel above `over`."""
+        return any(max(px[i::4 * 7]) > over for px in self.frames.values() for i in (0, 1, 2))
+
+    def write(self, out: str, name: str, araw: Optional[str], fps: float, rate: int, takeover: bool, tmp: str, audio_fmt: str = "s16le") -> None:
+        """<out>/<name>.mp4 and .png."""
+        w, h = collections.Counter(k[:2] for k in self.keys).most_common(1)[0][0]
+        black = b"\0\0\0\xff" * (w * h)
+        shown = [self.frames[k] if k[:2] == (w, h) else black for k in self.keys]
+        vraw = os.path.join(tmp, "film.raw")
+        with open(vraw, "wb") as f:
+            for px in shown:
+                f.write(px)
+        encode(vraw, araw, w, h, fps, rate, os.path.join(out, name + ".mp4"), audio_fmt)
+        flat = {k for k, px in self.frames.items() if k[:2] != (w, h) or is_flat(px)}
+        still(shown[still_index(self.keys, flat, takeover)], w, h, os.path.join(out, name + ".png"))
+
+
+def still(px: bytes, width: int, height: int, png: str) -> None:
+    k = scale_factor(height)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "%dx%d" % (width, height), "-i", "-",
+                    "-vf", "scale=iw*%d:ih*%d:flags=neighbor,format=rgb24" % (k, k), "-frames:v", "1", png], input=px, check=True)
 
 
 def probe_streams(path: str) -> Dict[str, float]:
@@ -121,7 +179,7 @@ def libretro_plans(root: str, only: Optional[List[str]]) -> "tuple[list[tuple[st
     for bios, g in runner.GENERIC.items():
         cfg = _cfg(root, bios)
         ver = cfg.get("bios", {}).get("version", "")
-        if only and not any(o == bios or o.startswith(bios + "-") for o in only):
+        if bios in HOSTS or not wanted(bios, only):
             continue
         if bios in NO_SCREEN:
             skipped.append(Clip(bios, _title(bios), bios, ver, skipped=NO_SCREEN[bios]))
@@ -141,13 +199,17 @@ def libretro_plans(root: str, only: Optional[List[str]]) -> "tuple[list[tuple[st
     return plans, skipped
 
 
+def wanted(bios: str, only: Optional[List[str]]) -> bool:
+    return not only or any(o == bios or o.startswith(bios + "-") for o in only)
+
+
 def _cfg(root: str, bios: str) -> dict:
     with open(os.path.join(root, bios, "bios.toml"), "rb") as f:
         return tomllib.load(f)
 
 
-TITLES = {"a5200": "Atari 5200", "a7800": "Atari 7800", "coleco": "ColecoVision", "fds": "Famicom Disk System", "intv": "Intellivision", "lynx": "Atari Lynx",
-          "neogeo": "Neo Geo", "odyssey2": "Odyssey2 / Videopac"}
+TITLES = {"a5200": "Atari 5200", "a7800": "Atari 7800", "coleco": "ColecoVision", "fds": "Famicom Disk System", "intv": "Intellivision",
+          "lynx": "Atari Lynx", "neogeo": "Neo Geo", "odyssey2": "Odyssey2 / Videopac", "ps1": "PlayStation", "saturn": "Saturn"}
 
 
 def _title(bios: str) -> str:
@@ -172,71 +234,56 @@ def record_libretro(name: str, plan: generic.Plan, bios: str, version: str, out:
     else:
         readable = True
     with tempfile.TemporaryDirectory(prefix="gallery-") as tmp:
-        sysdir = os.path.join(tmp, "system")
-        os.makedirs(sysdir)
-        for fname, data in plan.sysdir_files.items():
-            with open(os.path.join(sysdir, fname), "wb") as f:
-                f.write(data)
-        cart = plan.cart
-        if plan.core == "o2em" and os.path.getsize(cart) == 1024:
-            cart = os.path.join(tmp, "cart.bin")
-            with open(plan.cart, "rb") as src, open(cart, "wb") as dst:
-                dst.write(src.read().ljust(2048, b"\0"))
-        if plan.nmi is not None:
-            from cvcase import cvcase
-            cart = os.path.join(tmp, "cart.rom")
-            with open(plan.cart, "rb") as src, open(cart, "wb") as dst:
-                dst.write(cvcase.enable_nmi(src.read(), plan.nmi))
-        vraw, araw = os.path.join(tmp, "v.raw"), os.path.join(tmp, "a.raw")
-        vf, af = open(vraw, "wb"), open(araw, "wb")
-        last: List = [None]
-        got = [False]
-        size = [0, 0]
-        h = hashlib.sha256()
-
-        lit = [False]
-
-        def on_video(w, hgt, px):
-            lit[0] = lit[0] or any(px[i:i + 3] != b"\0\0\0" for i in range(0, len(px), 4 * 7))
-            last[0] = px
-            got[0] = True
-            size[0], size[1] = w, hgt
-
+        sysdir, cart = generic.prepare(plan, tmp)
         core = Core(provision.ensure_core(plan.core), sysdir, plan.options)
-        try:
-            core.video_sink = on_video
-            core.audio_sink = af.write
-            core.load(cart)
-            fps, rate = core.av_info()
-            limit = clip_limit(fps, max_seconds, readable, FIXED_SECONDS.get(bios, 3.0))
-            end: Optional[int] = None
-            for n in range(1, limit + 1):
-                got[0] = False
-                core.run(1)
-                if last[0] is None:
-                    raise RecordError("the core drew no picture")
-                vf.write(last[0])
-                h.update(last[0])
-                if readable and end is None and plan.probe.passed(core.memory(MEMORY_SYSTEM_RAM, plan.offset, plan.probe.size)):
-                    end = n + HOLD_FRAMES
-                if end is not None and n >= max(end, int(MIN_SECONDS * fps)):
-                    break
-            else:
-                n = limit
-        finally:
-            core.close()
-            vf.close()
-            af.close()
-        clip.seconds = n / fps
-        clip.digest = h.hexdigest()[:16]
-        if not lit[0]:
-            clip.skipped = "no boot screen: the BIOS draws nothing before the hand-off on this emulator"
-            return clip
-        clip.has_audio_signal = has_signal(araw)
-        mp4 = os.path.join(out, name + ".mp4")
-        encode(vraw, araw, size[0], size[1], fps, int(rate), mp4)
-        poster(mp4, os.path.join(out, name + ".png"), min(1.2, clip.seconds / 2 if clip.seconds < 1.2 else 1.2))
+        passed = None
+        if readable:
+            passed = lambda: plan.probe.passed(core.memory(MEMORY_SYSTEM_RAM, plan.offset, plan.probe.size))
+        core.load(cart)
+        _record(clip, core, lambda fps: clip_limit(fps, max_seconds, readable, FIXED_SECONDS.get(bios, 3.0)), passed, True, out, tmp)
     return clip
+
+
+def record_host(name: str, version: str, root: str, out: str, max_seconds: float) -> Clip:
+    """Boot one of gallery_hosts' systems and record it."""
+    host, clip = HOSTS[name], Clip(name, _title(name), name, version)
+    with tempfile.TemporaryDirectory(prefix="gallery-") as tmp:
+        work = os.path.join(tmp, "work")
+        os.mkdir(work)
+        _record(clip, host.open(root, work), lambda fps: int(min(max_seconds, host.seconds) * fps), None, host.takeover, out, tmp)
+    return clip
+
+
+def _record(clip: Clip, core, limit: Callable[[float], int], passed: Optional[Callable[[], bool]], takeover: bool, out: str, tmp: str) -> None:
+    """Run a loaded core into clip, until HOLD_FRAMES after `passed` says so or for `limit(fps)` frames; then close it."""
+    araw = os.path.join(tmp, "a.raw")
+    af = open(araw, "wb")
+    last: List = [None]
+    film = Film()
+    try:
+        core.video_sink = lambda w, h, px: last.__setitem__(0, (w, h, px))
+        core.audio_sink = af.write
+        fps, rate = core.av_info()
+        end: Optional[int] = None
+        for n in range(1, limit(fps) + 1):
+            core.run(1)
+            if last[0] is None:
+                raise RecordError("the core drew no picture")
+            film.add(*last[0])
+            if passed and end is None and passed():
+                end = n + HOLD_FRAMES
+            if end is not None and n >= max(end, int(MIN_SECONDS * fps)):
+                break
+    finally:
+        core.close()
+        af.close()
+    clip.seconds = len(film.keys) / fps
+    clip.digest = film.digest()
+    if not film.lit():
+        clip.skipped = "no boot screen: the BIOS draws nothing before the hand-off on this emulator"
+        return
+    clip.has_audio_signal = has_signal(araw)
+    film.write(out, clip.name, araw, fps, int(rate), takeover, tmp)
 
 
 # ---- Neo Geo on MAME ----
@@ -270,13 +317,19 @@ NEO_VARIANTS = [("mvs", "eu"), ("mvs", "us"), ("aes", "eu")]     # MAME 0.264 ha
 NEO_REGION_NAMES = {"eu": "Europe", "us": "USA", "jp": "Japan", "as": "Asia"}
 
 
+def neo_cart(root: str) -> bytes:
+    """The test cart as recorded: header flag 0, so the system draws its own boot screen before the cart, and a sound program in place of the cart's
+    two-instruction one, which never enables the interrupt that starts the eye-catcher's jingle on a first boot."""
+    with open(os.path.join(root, neogeo.CART), "rb") as f:
+        return neogeo.with_parked_m1(neogeo.with_eyecatch_flag(f.read(), 0))
+
+
 def neogeo_clips(root: str, tmp: str, out: str, max_seconds: float, only: Optional[List[str]], seen: Dict[str, str]) -> List[Clip]:
     cfg = _cfg(root, "neogeo")
     version = cfg["bios"]["version"]
     entries, images, comps, swap = runner.neogeo_inputs(root, tmp, True)
     by = {(e["system"], e["region"]): e for e in entries if "region" in e}
-    with open(os.path.join(root, neogeo.CART), "rb") as f:
-        cart = neogeo.with_eyecatch_flag(f.read(), 0)       # flag 0: the system draws its own boot screen before the cart
+    cart = neo_cart(root)
     clips: List[Clip] = []
     for system, region in NEO_VARIANTS:
         name = "neogeo-%s-%s" % (system, region)
@@ -344,24 +397,20 @@ def _record_mame(clip: Clip, entry: dict, images: Dict[str, bytes], comps: Dict[
     frames, handoff = int(end[0].split()[1]), end[0].split()[2]
     if handoff == "nil" and max_seconds >= MAX_SECONDS:
         raise RecordError("the cart never saw the hand-off")
-    digest = hashlib.sha256()
+    film = Film()
     with open(vraw, "rb") as f:
         while True:
-            chunk = f.read(1 << 20)
-            if not chunk:
+            px = f.read(w * h * 4)
+            if len(px) < w * h * 4:
                 break
-            digest.update(chunk)
-    clip.digest = digest.hexdigest()[:16]
+            film.add(w, h, px)
+    clip.digest = film.digest()
     clip.seconds = frames / NEOGEO_FPS
-    with open(vraw, "rb") as f:
-        raw = f.read()
-    if not any(max(raw[c::4 * 251]) > 0x40 for c in (0, 1, 2)):
+    if not film.lit(over=0x40):       # the AES shows the dark ground or black; a picture is brighter
         clip.skipped = "no boot screen: the AES BIOS leaves the screen to the game" if system == "aes" else "no boot screen was drawn"
         return
     clip.has_audio_signal = os.path.isfile(wav) and os.path.getsize(wav) > 44 and has_signal(wav, 44)
-    mp4 = os.path.join(out, clip.name + ".mp4")
-    encode(vraw, wav if os.path.isfile(wav) else None, w, h, NEOGEO_FPS, 48000, mp4, "wav")
-    poster(mp4, os.path.join(out, clip.name + ".png"), min(1.2, clip.seconds / 2 if clip.seconds < 1.2 else 1.2))
+    film.write(out, clip.name, wav if os.path.isfile(wav) else None, NEOGEO_FPS, 48000, True, tmp, "wav")
 
 
 # ---- the page ----
@@ -425,6 +474,15 @@ def run(root: str, out: str, only: Optional[List[str]] = None, max_seconds: floa
                 seen["%s:%s" % (bios, c.digest)] = name
         clips.append(c)
         log("%s: %s" % (name, c.skipped or "%.1f s%s" % (c.seconds, "" if c.has_audio_signal else ", silent")))
+    for name in HOSTS:
+        if not wanted(name, only):
+            continue
+        version = _cfg(root, name).get("bios", {}).get("version", "")
+        try:
+            clips.append(record_host(name, version, root, out, max_seconds))
+        except (RecordError, EmuError, provision.ProvisionError, subprocess.CalledProcessError, RuntimeError, OSError) as ex:
+            clips.append(Clip(name, _title(name), name, version, skipped="not recorded yet: " + str(ex).splitlines()[0][:160]))
+        log("%s: %s" % (name, clips[-1].skipped or "%.1f s%s" % (clips[-1].seconds, "" if clips[-1].has_audio_signal else ", silent")))
     if not only or any(o.startswith("neogeo") for o in only):
         with tempfile.TemporaryDirectory(prefix="gallery-neo-") as tmp:
             for c in neogeo_clips(root, tmp, out, max_seconds, only, {}):

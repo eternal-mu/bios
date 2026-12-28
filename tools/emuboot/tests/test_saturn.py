@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from emuboot import cli, provision, runner, saturn
-from saturnrun import host, model, suites
+from emuboot import cli, picture, provision, runner, saturn, trace
+from saturnrun import host, model, run_jingle, suites
 
 
 def tree(root, status="", image=True):
@@ -25,12 +25,13 @@ def checks(*ok):
 
 
 class SaturnCellTest(unittest.TestCase):
-    def run_cell(self, self_test, play, back=lambda run: []):
+    def run_cell(self, self_test, play, back=lambda run: [], jingle=lambda bios, core: checks(True)):
         with tempfile.TemporaryDirectory() as r:
             tree(r)
             with mock.patch.object(suites, "self_test", self_test), mock.patch.object(suites, "boot_play", lambda bios, core=None: (bios, core)), \
                     mock.patch.object(suites, "play_checks", play), mock.patch.object(suites, "boot_back", lambda bios, core=None: (bios, core)), \
-                    mock.patch.object(suites, "back_checks", back):
+                    mock.patch.object(suites, "back_checks", back), mock.patch.object(run_jingle, "check", jingle), mock.patch.object(saturn, "screen_shot", lambda bios, core: (bios, core)), \
+                    mock.patch.object(picture, "check_modern", lambda shot, spec: trace.Check("picture", shot[0] == b"IMG", "drawn")):
                 items, notes = saturn.items(r)
                 return items, notes, runner.execute(items, {}, log=lambda line: None)
 
@@ -38,19 +39,24 @@ class SaturnCellTest(unittest.TestCase):
         items, notes, res = self.run_cell(lambda bios, *a, core=None, **k: checks(True, bios == b"IMG", core in ("beetle", "yaba")),
                                           lambda run: checks(run[0] == b"IMG" and run[1] in ("beetle", "yaba")))
         self.assertEqual(notes, [])
-        self.assertEqual([(i.emu, i.image, i.case) for i in items], [(e, "saturn.bin", c) for e in ("beetle_saturn", "yabasanshiro") for c in ("self-test", "play")])
-        self.assertEqual([r.outcome.ok for r in res], [True] * 4)
+        self.assertEqual([(i.emu, i.image, i.case) for i in items], [(e, "saturn.bin", c) for e in ("beetle_saturn", "yabasanshiro") for c in ("self-test", "play", "picture", "jingle")])
+        self.assertEqual([r.outcome.ok for r in res], [True] * 8)
         self.assertEqual([c.id for c in res[0].outcome.checks], ["check 0", "check 1", "check 2"])
 
     def test_the_play_run_also_judges_the_return_disc(self):
         _, _, res = self.run_cell(lambda *a, **k: checks(True), lambda run: [model.Check("reads", True)],
                                   lambda run: [model.Check("return", run[0] == b"IMG" and run[1] in ("beetle", "yaba"))])
         self.assertEqual([c.id for c in res[1].outcome.checks], ["reads", "return"])
+        self.assertEqual([c.id for c in res[2].outcome.checks], ["picture"])
         self.assertTrue(res[1].outcome.ok)
+
+    def test_each_core_judges_the_sound_of_the_startup(self):
+        _, _, res = self.run_cell(lambda *a, **k: checks(True), lambda run: checks(True), jingle=lambda bios, core: checks(bios == b"IMG" and core in ("beetle", "yaba"), False))
+        self.assertEqual([r.outcome.ok for r in res], [True, True, True, False, True, True, True, False])
 
     def test_one_failed_check_fails_its_run_and_names_it(self):
         _, _, res = self.run_cell(lambda *a, **k: checks(True, False), lambda run: checks(True))
-        self.assertEqual([r.outcome.ok for r in res], [False, True, False, True])
+        self.assertEqual([r.outcome.ok for r in res], [False, True, True, True, False, True, True, True])
         self.assertEqual(runner.first_failure(res[0].outcome), "check 1: detail 1")
 
     def test_a_check_a_core_cannot_judge_is_reported_not_judged_and_is_no_pass(self):
@@ -94,7 +100,8 @@ class SaturnCellTest(unittest.TestCase):
                 tree(r)
                 with mock.patch.object(runner, "root_dir", lambda: r), mock.patch.object(suites, "self_test", lambda *a, **k: checks(good)), \
                         mock.patch.object(suites, "boot_play", lambda *a, **k: None), mock.patch.object(suites, "play_checks", lambda run: checks(True)), \
-                        mock.patch.object(suites, "boot_back", lambda *a, **k: None), mock.patch.object(suites, "back_checks", lambda run: []), \
+                        mock.patch.object(suites, "boot_back", lambda *a, **k: None), mock.patch.object(suites, "back_checks", lambda run: []), mock.patch.object(run_jingle, "check", lambda *a: checks(True)), \
+                        mock.patch.object(saturn, "screen_shot", lambda bios, core: None), mock.patch.object(picture, "check_modern", lambda *a: trace.Check("picture", True)), \
                         mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(cli.main(["matrix", "saturn"]), code)
 

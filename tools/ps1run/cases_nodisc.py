@@ -2,6 +2,8 @@
 """The BIOS's own screen: with the lid open or a disc that cannot be read, and the disc put in afterwards. These start at power on."""
 from __future__ import annotations
 
+from emuboot import picture
+
 from . import framework as fw
 from .host import layout
 
@@ -26,6 +28,14 @@ def boots(c) -> bool:
         if started(c):
             return True
     return False
+
+
+def brand_picture(c):
+    """With the lid open: the modern startup's finished picture and the line under it, as emuboot/picture.py places them."""
+    c.m.run(picture.MODERN["ps1"].frame)
+    seen = picture.check_modern(c.m.picture(), picture.MODERN["ps1"])
+    c.note = seen.detail
+    c.expect(seen.ok)
 
 
 def _screen(media):
@@ -59,3 +69,4 @@ def _screen(media):
 
 _screen("tray")
 _screen("bad")
+case("nodisc", "lid open: the brand's picture and the line under it, nothing else", boot="tray")(fw.ours_only(brand_picture))

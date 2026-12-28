@@ -108,6 +108,51 @@ def mame_softlist(neo: bytes) -> Tuple[str, Dict[str, bytes]]:
     return xml, files
 
 
+def with_parked_m1(neo: bytes) -> bytes:
+    """A copy of a .neo cart with a small sound program that always idles in RAM, as a driver parked by $01 does: $01 parks and answers $01, $03 starts
+    over. The test cart's own M ROM is two instructions, which run on into whatever the eye-catcher maps there: nothing to compare two boots by."""
+    sizes = struct.unpack_from("<6I", neo, 4)
+    at = 4096 + sizes[0] + sizes[1]
+    m = bytearray(sizes[2])
+    for offset, code in ((0x00, "f3 31fcff d308 c38000"),                                       # di; ld sp; NMI on; jp park
+                         (0x66, "f5 db00 fe01 2808 fe03 ca0000 f1 ed45 31fcff 3e01 d30c c38000"),  # $01: answer, park; $03: from the start
+                         (0x80, "3ec3 32fdff 3efd 32feff 3eff 32ffff c3fdff")):                    # park: jp $FFFD at $FFFD
+        code = bytes.fromhex(code)
+        m[offset:offset + len(code)] = code
+    return neo[:at] + bytes(m) + neo[at + sizes[2]:]
+
+
+# ---- the save state at hand-off ----
+
+STATE_Z80 = 2103          # Geolith's state ends with the Z80 (registers, its 2 KiB of RAM, four bank words) and one more byte
+STATE_RTC, STATE_YM_TIMERS, STATE_FM, STATE_ADPCM, STATE_SSG, STATE_RESAMPLER = 55, 12, 895, 305, 56, 16   # the sections before it, in order
+
+
+def _unreadable(size: int) -> List[Tuple[int, int]]:
+    """The fields of the state no program on either CPU can read, or that differ between any two runs."""
+    z80 = size - STATE_Z80
+    ssg = z80 - STATE_RESAMPLER - STATE_SSG
+    fm = ssg - STATE_ADPCM - STATE_FM
+    rtc = fm - STATE_YM_TIMERS - STATE_RTC
+    phases = fm + STATE_FM - 24 * 13
+    return ([(10, 18),                          # the Z80's and the YM2610's cycle remainders
+             (rtc, rtc + STATE_RTC),            # the calendar chip: the host's clock
+             (fm + 45, fm + 46),                # the key command register ($28), write only
+             (fm + 517, fm + 519),              # the chip's address latch
+             (fm + 546, fm + 547),              # its clock divider, which the core does not reset between the two runs of one process
+             (ssg, ssg + 24), (ssg + 32, ssg + 40),   # the square and noise generators' counters
+             (z80 + 18, z80 + 26), (z80 + 27, z80 + 28)]   # the Z80's shadow registers and refresh counter
+            + [(phases + 13 * i, phases + 13 * i + 4) for i in range(24)])   # the FM operators' phases
+
+
+def state_differences(a: bytes, b: bytes) -> List[str]:
+    """Where two Geolith save states differ, outside what _unreadable names."""
+    if len(a) != len(b) or len(a) < 0x30000:
+        return ["no comparable save state"]
+    hidden = _unreadable(len(a))
+    return ["%06X" % i for i in range(len(a)) if a[i] != b[i] and not any(lo <= i < hi for lo, hi in hidden)]
+
+
 # ---- system folders ----
 
 def swap16(data: bytes) -> bytes:
@@ -157,7 +202,8 @@ def run_geolith(job: Job, tmp: str) -> Trace:
         cart = os.path.join(tmp, "cart.neo")
         with open(cart, "wb") as f:
             f.write(job.cart)
-        core = Core(so, job.sysdir, {"geolith_system_type": job.system, "geolith_region": job.region})
+        # defaults: without an answer to geolith_palette the core never builds its colour table and draws every frame black
+        core = Core(so, job.sysdir, {"geolith_system_type": job.system, "geolith_region": job.region}, defaults=True)
         try:
             core.load(cart)
             for n in range(1, job.frames + 1):

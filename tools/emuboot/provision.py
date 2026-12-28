@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Find or build the pinned emulators (pins.toml) in a cache dir: libretro cores from source at the pinned commit, MAME from the Ubuntu package.
+"""Find or build the pinned emulators (pins.toml) in a cache dir: libretro cores from source at the pinned commit (or, for a pin with `assets`, the
+released library, downloaded and checked against its checksum), MAME from the Ubuntu package.
 
 Cache: $RELIABIOS_EMU_CACHE or ~/.cache/reliabios/emu. A core lands in <cache>/<name>-<commit12>/, so CI caches it keyed on the commit and a pin
 bump builds fresh. Builds run plain make, prefixed with $MAKE_WRAPPER when it is set (a command such as a build throttle).
@@ -7,12 +8,16 @@ bump builds fresh. Builds run plain make, prefixed with $MAKE_WRAPPER when it is
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
+import platform
 import shlex
 import shutil
 import subprocess
 import tempfile
 import tomllib
+import urllib.request
+import zipfile
 from typing import Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,9 +38,14 @@ def cache_dir() -> str:
     return d
 
 
+def pin_id(pin: dict) -> str:
+    """What names a pin's build: the source commit, or the version of a released library or package."""
+    return (pin.get("commit") or pin["version"])[:12]
+
+
 def core_dir(name: str, pin: Optional[dict] = None) -> str:
     pin = pin or pins()[name]
-    return os.path.join(cache_dir(), "%s-%s" % (name, pin["commit"][:12]))
+    return os.path.join(cache_dir(), "%s-%s" % (name, pin_id(pin)))
 
 
 def _run(cmd: List[str], cwd: Optional[str] = None) -> None:
@@ -45,21 +55,59 @@ def _run(cmd: List[str], cwd: Optional[str] = None) -> None:
         raise ProvisionError("%s failed (exit %d):\n%s" % (" ".join(cmd[:3]), r.returncode, tail))
 
 
+def _download_release(name: str, pin: dict, dest_dir: str, dest: str) -> None:
+    """The one library a released zip holds, for this machine, only if the zip has the pinned checksum."""
+    asset = pin["assets"].get(platform.machine())
+    if not asset:
+        raise ProvisionError("%s: no released library for %s" % (name, platform.machine()))
+    try:
+        with urllib.request.urlopen(asset["url"], timeout=120) as r:
+            data = r.read()
+    except OSError as e:
+        raise ProvisionError("%s: the download failed (%s)" % (name, e))
+    if hashlib.sha256(data).hexdigest() != asset["sha256"]:
+        raise ProvisionError("%s: the download does not have the pinned checksum" % name)
+    os.makedirs(dest_dir, exist_ok=True)
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        with zipfile.ZipFile(f) as z, z.open(pin["artifact"]) as member, open(dest + ".part", "wb") as out:
+            shutil.copyfileobj(member, out)
+    os.replace(dest + ".part", dest)
+
+
+def _replace(path: str, old: str, new: str) -> None:
+    """A pin's edit of its source: the text must be there, so a moved pin cannot silently build something else."""
+    with open(path) as f:
+        text = f.read()
+    if old not in text:
+        raise ProvisionError("%s: the pinned source no longer has %r" % (os.path.basename(path), old))
+    with open(path, "w") as f:
+        f.write(text.replace(old, new))
+
+
 def ensure_core(name: str) -> str:
-    """Path of <name>'s libretro core, built from the pinned commit if it is not cached yet."""
+    """Path of <name>'s libretro core, built from the pinned commit (or downloaded, for a released library) if it is not cached yet."""
     pin = pins()[name]
     dest_dir = core_dir(name, pin)
     dest = os.path.join(dest_dir, os.path.basename(pin["artifact"]))
     if os.path.isfile(dest):
+        return dest
+    if "assets" in pin:
+        _download_release(name, pin, dest_dir, dest)
         return dest
     src = tempfile.mkdtemp(prefix="emuboot-src-")
     try:
         _run(["git", "init", "-q", src])
         _run(["git", "-C", src, "fetch", "-q", "--depth", "1", pin["repo"], pin["commit"]])
         _run(["git", "-C", src, "checkout", "-q", "FETCH_HEAD"])
+        if pin.get("submodules"):     # fetched at the commits the pinned tree records
+            _run(["git", "-C", src, "submodule", "update", "-q", "--init", "--depth", "1", "--"] + list(pin["submodules"]))
         wrap = shlex.split(os.environ.get("MAKE_WRAPPER", ""))
         extra = ["-f", pin["makefile"]] if pin.get("makefile") else []
-        if pin.get("prepare"):     # a make target run first
+        extra += pin.get("make_args", [])
+        for edit in pin.get("edits", []):
+            _replace(os.path.join(src, edit["file"]), edit["old"], edit["new"])
+        if pin.get("prepare"):
             _run(wrap + ["make", "-C", os.path.join(src, pin["build_dir"])] + extra + [pin["prepare"]])
         _run(wrap + ["make", "-j%d" % (os.cpu_count() or 2), "-C", os.path.join(src, pin["build_dir"])] + extra)
         built = os.path.join(src, pin["artifact"])

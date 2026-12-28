@@ -18,7 +18,7 @@ import sys
 import tempfile
 from typing import List
 
-from . import provision, runner, saturn
+from . import jingle, provision, runner, saturn, sound
 
 
 def emit_summary(path: str, text: str) -> None:
@@ -46,6 +46,10 @@ def cmd_matrix(args) -> int:
         if args.bios == "neogeo":
             emus = ("geolith", "mame") if args.emu == "all" else (args.emu,)
             items = runner.neogeo_items(root, tmp, emus, args.image, args.case, args.prebuilt)
+        elif args.bios == "saturn":
+            items, notes = saturn.items(root)
+        elif args.bios in sound.SYSTEMS:
+            items, notes = sound.items(root, args.bios)
         elif args.bios in runner.GENERIC:
             items, notes = runner.generic_items(root, args.bios)
         elif args.bios == "saturn":
@@ -86,6 +90,42 @@ def cmd_dropin(args) -> int:
             return finish(title, items, [], notes, args)
         results = runner.execute(items, {}, False, args.artifacts)
         return finish(title, items, results, notes, args)
+
+
+def cmd_jingle(args) -> int:
+    """Records one startup on each of its cores and judges the recording; --wav keeps the first core's."""
+    root = runner.root_dir()
+    if args.bios == "neogeo":
+        return jingle_neogeo(root, args)
+    plans, why = runner.generic.plan_for(root, args.bios, runner.GENERIC[args.bios]["cart"], runner.GENERIC[args.bios]["cores"], runner.GENERIC[args.bios].get("options"))
+    if why or args.bios not in jingle.SYSTEMS:
+        print("emuboot: %s" % (why or "no jingle check for %s" % args.bios), file=sys.stderr)
+        return 2
+    ok = True
+    for i, p in enumerate(x for x in jingle.plans(plans, args.bios) if args.core in (None, x.core)):
+        with tempfile.TemporaryDirectory(prefix="emuboot-jingle-") as tmp:
+            trace = jingle.run(args.bios, p, tmp, args.wav if i == 0 else None)
+        ok = report_jingle(p.core, trace) == 0 and ok
+    return 0 if ok else 1
+
+
+def jingle_neogeo(root: str, args) -> int:
+    """The Neo Geo has one recording: the MVS image on Geolith, built fresh."""
+    with tempfile.TemporaryDirectory(prefix="emuboot-jingle-") as tmp:
+        entries, images, comps, swap = runner.neogeo_inputs(root, tmp, False)
+        with open(os.path.join(root, runner.neogeo.CART), "rb") as f:
+            cart = f.read()
+        entry = next(e for e in entries if e["file"] == "mvs.bin")
+        trace = runner.neogeo_jingle(tmp, entry, images, comps, swap, cart, args.wav)
+    return report_jingle("geolith", trace)
+
+
+def report_jingle(core: str, trace) -> int:
+    if trace.crashed:
+        print("%s: %s" % (core, trace.crashed))
+    for c in trace.checks or []:
+        print("%s %s: %s %s" % (core, c.id, "ok  " if c.ok else "FAIL", c.detail))
+    return 1 if trace.crashed or not all(c.ok for c in trace.checks or []) else 0
 
 
 def cmd_fetch(args) -> int:
@@ -132,6 +172,11 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--summary")
     d.add_argument("--json", action="store_true")
     d.set_defaults(fn=cmd_dropin)
+    j = sub.add_parser("jingle")
+    j.add_argument("bios")
+    j.add_argument("--wav")
+    j.add_argument("--core")
+    j.set_defaults(fn=cmd_jingle)
     f = sub.add_parser("fetch")
     f.add_argument("emu", help="a BIOS dir (all its emulators) or one emulator name")
     f.set_defaults(fn=cmd_fetch)

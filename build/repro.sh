@@ -15,6 +15,14 @@ for run in a-first b-second; do
   mkdir -p "$tmp/$run/branding/options/src" "$tmp/$run/branding/fonts"
   cp "$root/branding/options/src/brand_core.py" "$root/branding/options/src/pixelfont.py" "$root/branding/options/src/make_options.py" "$tmp/$run/branding/options/src/"
   cp "$root/branding/fonts/PressStart2P-Regular.ttf" "$tmp/$run/branding/fonts/"
+  # the modern startup: its generator and the export its wordmark's outlines are read from
+  cp "$root/branding/tokens.json" "$tmp/$run/branding/"   # its colours
+  cp "$root/branding/options/src/modern_boot.py" "$tmp/$run/branding/options/src/"
+  mkdir -p "$tmp/$run/branding/boot" && cp "$root/branding/boot/grow-modern@2x.svg" "$tmp/$run/branding/boot/"
+  # the boot jingle each startup's data is exported from (branding/jingles/src/export.py)
+  mkdir -p "$tmp/$run/branding/jingles/src"
+  cp "$root/branding/jingles/converge.json" "$tmp/$run/branding/jingles/"
+  cp "$root/branding/jingles/src/export.py" "$root/branding/jingles/src/score.py" "$root/branding/jingles/src/synth.py" "$root/branding/jingles/src/encode.py" "$tmp/$run/branding/jingles/src/"
   # image padding and checksums (ps1/build.sh pads with it)
   mkdir -p "$tmp/$run/tools/romfix" && cp "$root/tools/romfix/romfix.py" "$tmp/$run/tools/romfix/"
   # where a downloaded build input is cached (ps1/fetch_font.py takes the dir from it)

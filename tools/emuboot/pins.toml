@@ -49,11 +49,23 @@ commit = "fb919fb6fa881aaa6279b765d480220579e5c606"
 build_dir = "."                 # its Makefile includes Makefile.libretro
 artifact = "fceumm_libretro.so"
 
-[mesen_nes]                     # Famicom Disk System, the second core (libretro Mesen, GPL-3.0, a test tool only): the byte-accurate drive model; not in EMUS_FOR yet. The artifact name is the Makefile default: confirm at the first fetch
+[mesen_nes]                     # Famicom Disk System, the second core (libretro Mesen, GPL-3.0, a test tool only): the byte-accurate drive model
 repo = "https://github.com/libretro/Mesen.git"
 commit = "db07fcfce64cb09e95b4c61bff39d94c457eeddb"
 build_dir = "Libretro"
 artifact = "Libretro/mesen_libretro.so"
+
+[arq_nes]                       # Famicom Disk System, the third core (arqNES, GPL-2.0, a test tool only): the released libretro library, not built here. Fast disk loading stays off
+version = "1.6"
+artifact = "arq_nes_libretro.so"
+
+[arq_nes.assets.x86_64]
+url = "https://github.com/Arqulation/arqNES/releases/download/v1.6/arq_nes_libretro-1.6-x86_64.zip"
+sha256 = "1dd97e3a673731988439bb43e3d8950b3f30b605b41057c127c30a4bb2570df0"
+
+[arq_nes.assets.aarch64]
+url = "https://github.com/Arqulation/arqNES/releases/download/v1.6/arq_nes_libretro-1.6-aarch64.zip"
+sha256 = "c0164d6552568b6c2a23c648886b83e953e835d27bc18fce589cbb7f3f278e79"
 
 [prosystem]                     # Atari 7800 (libretro ProSystem; GPL-2.0, a test tool only), off until a7800/ has an image. Reads "7800 BIOS (U).rom" / "(E).rom" from the system folder; exposes its 64 KiB memory as system RAM
 repo = "https://github.com/libretro/prosystem-libretro.git"

@@ -4,7 +4,7 @@
 Written from the public instruction set (opcode map and documented flag rules), with documented T-state counts. It is not an
 emulator for games: it runs the subset of instructions the reliaBIOS images use and raises NotImplementedError on any other opcode,
 so a test fails loudly when an image starts using one. Undocumented flags (bits 3 and 5) are not modelled. No interrupt mode other
-than 1, no shadow registers. IX and IY are supported through the DD and FD prefixes (the documented forms only: loads, INC/DEC,
+than 1; of the shadow set only the swaps (EX AF,AF' and EXX). IX and IY are supported through the DD and FD prefixes (the documented forms only: loads, INC/DEC,
 ADD, PUSH/POP, JP (IX), LD SP,IX, EX (SP),IX and the (IX+d) memory forms; the undocumented IXH/IXL halves and DDCB/FDCB raise).
 
 Memory and ports are supplied by a bus object with read(addr) -> int, write(addr, value), port_in(port) -> int, port_out(port, value),
@@ -28,6 +28,7 @@ class CPU:
     def reset(self):
         self.a = self.f = self.b = self.c = self.d = self.e = self.h = self.l = 0
         self.ix = self.iy = 0
+        self.shadow = dict.fromkeys("afbcdehl", 0)
         self.pc = 0
         self.sp = 0xFFFF
         self.iff1 = self.iff2 = False
@@ -37,6 +38,12 @@ class CPU:
         self.nmi_pending = False
         self.irq_line = False
         self.executed = 0
+
+    def swap(self, names):
+        for n in names:
+            old = getattr(self, n)
+            setattr(self, n, self.shadow[n])
+            self.shadow[n] = old
 
     # --- register helpers -------------------------------------------------------------------------------------------------
     @property
@@ -256,6 +263,9 @@ class CPU:
             if z == 6:  # LD r,n
                 self.set8(y, self.fetch())
                 return 7  # set8 adds 3 for (HL): 10 in all
+            if z == 0 and y == 1:  # EX AF,AF'
+                self.swap("af")
+                return 4
             if z == 7 and y == 2:  # RLA
                 c = self.f & C
                 self.f = (self.f & (S | Z | PV)) | (C if self.a & 0x80 else 0)
@@ -276,6 +286,9 @@ class CPU:
                 if p == 0:  # RET
                     self.pc = self.pop()
                     return 10
+                if p == 1:  # EXX
+                    self.swap("bcdehl")
+                    return 4
             if z == 2:  # JP cc,nn
                 nn = self.fetch16()
                 if self.cond(y):

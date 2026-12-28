@@ -208,6 +208,17 @@ class IndexRegisters(unittest.TestCase):
         self.assertEqual((cpu.hl, cpu.f, bus.t), (0x1000, z.Z | z.H, 11))
 
 
+class Exchange(unittest.TestCase):
+    def test_ex_af_and_exx_swap_with_the_shadow_set_and_back(self):
+        cpu, bus = run(bytes([0x08, 0xD9]), 2, a=1, f=2, b=3, c=4, d=5, e=6, h=7, l=8)
+        self.assertEqual((cpu.a, cpu.f, cpu.bc, cpu.de, cpu.hl), (0, 0, 0, 0, 0))
+        self.assertEqual(bus.t, 4 + 4)
+        cpu.pc = 0
+        cpu.step()
+        cpu.step()
+        self.assertEqual((cpu.a, cpu.f, cpu.bc, cpu.de, cpu.hl), (1, 2, 0x0304, 0x0506, 0x0708))
+
+
 class Interrupts(unittest.TestCase):
     def test_nmi_vectors_to_66_saves_iff_and_retn_restores_it(self):
         bus = Bus(bytes([0xFB, 0x00, 0x00]))                # ei; nop; nop

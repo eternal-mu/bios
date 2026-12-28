@@ -3,6 +3,10 @@
 
 Python 3.10+, standard library only. Drives the Beetle PSX and PCSX-ReARMed libretro cores headlessly through `ctypes` (the host in `tools/emuboot/libretro.py`) and judges what a 512 KiB BIOS image does with the test disc of `testcarts/ps1/`, with the lid open and with an unreadable disc. Both cores are pinned in `tools/emuboot/pins.toml`, built from source on first use and only ever test tools. A third, `rearmed-drc`, is PCSX-ReARMed with its recompiler, at a commit of its own: only the checks marked `drc` run on it. `PS1RUN_BEETLE`, `PS1RUN_REARMED` and `PS1RUN_REARMED_DRC` override them. Tests: `python3 -m unittest discover tools`.
 
+## Boot sound
+
+`run_jingle.py` records the boot jingle on each core and compares the hand-off with the same image muted (`ps1/README.md`, "Boot sound").
+
 ## Commands
 
 ```

@@ -291,13 +291,13 @@ class RealTreeTest(unittest.TestCase):
         self.assertEqual(runner.EMUS_FOR["a7800"], ["prosystem"])
         self.assertEqual([e["case"] for e in runner.GENERIC["a7800"]["extra"]], ["boot-pal"])
         items, notes = runner.generic_items(runner.root_dir(), "a7800")
-        self.assertEqual(sorted(i.case for i in items), ["boot", "boot-pal"])
+        self.assertEqual(sorted(i.case for i in items), ["boot", "boot-pal", "jingle", "picture"])
         self.assertEqual(notes, [])
 
     def test_the_fds_boot_check_is_live_now_the_bios_is_built(self):
-        self.assertEqual(runner.EMUS_FOR["fds"], ["fceumm"])
+        self.assertEqual(runner.EMUS_FOR["fds"], ["fceumm", "mesen_nes", "arq_nes"])
         items, notes = runner.generic_items(runner.root_dir(), "fds")
-        self.assertEqual([i.case for i in items], ["boot"])
+        self.assertEqual([i.case for i in items], ["boot", "boot", "picture", "picture", "save", "save", "save", "stack", "stack", "stack", "jingle", "jingle"])
         self.assertEqual(notes, [])
 
     def test_every_emulator_a_bios_needs_has_a_pin(self):
@@ -307,7 +307,10 @@ class RealTreeTest(unittest.TestCase):
             for n in names:
                 self.assertIn(n, pins)
         for n, p in pins.items():
-            self.assertTrue(len(p.get("commit", p.get("version", ""))) >= 7, n)
+            if "assets" in p:          # a released library: a version and a checksum for each machine's download
+                self.assertTrue(p["version"] and all(len(a["sha256"]) == 64 for a in p["assets"].values()), n)
+            else:
+                self.assertTrue(len(p.get("commit", p.get("version", ""))) >= 7, n)
 
     def test_a_bios_with_no_emulator_boot_check_has_an_empty_pin_key(self):
         self.assertEqual(runner.pin_key("a_bios_without_one"), "")
@@ -370,7 +373,7 @@ class A7800BootCheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout[-400:] + r.stderr[-400:])
         steps = [l for l in r.stdout.splitlines() if l.startswith("== ")]
         self.assertEqual(steps, ["== a7800: emulator boot checks"])
-        self.assertIn("2 runs, 0 failed", r.stdout)
+        self.assertIn("4 runs, 0 failed", r.stdout)
 
 
 class A5200StateReadTest(unittest.TestCase):

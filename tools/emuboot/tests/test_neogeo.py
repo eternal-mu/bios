@@ -26,6 +26,42 @@ def fake_neo(flag=2):
     return bytes(hdr) + bytes(sw) + b"\x11" * 0x20000 + b"\x22" * 0x20000 + b"\x33" * 0x20000 + b"\x44" * 0x40000, bytes(p)
 
 
+class HandOffState(unittest.TestCase):
+    """The save states of a boot with the jingle and one without it, compared at hand-off."""
+
+    SIZE = 230966
+
+    def differs(self, *at, size=SIZE):
+        a, b = bytearray(size), bytearray(size)
+        for i in at:
+            b[i] ^= 1
+        return neogeo.state_differences(bytes(a), bytes(b))
+
+    def test_work_ram_sound_ram_and_chip_registers_are_compared(self):
+        z80, ram, chip = self.SIZE - 2103, 0x278B1, 0x37907
+        for at in (ram, ram + 0xFFFF, z80 + 38, z80 + 38 + 2047, z80, z80 + 26, chip + 5 + 0x40, chip + 5 + 0xA1, self.SIZE - 2103 - 16 - 1, 0x12828):
+            self.assertEqual(self.differs(at), ["%06X" % at], hex(at))
+        self.assertEqual(self.differs(), [])
+
+    def test_what_no_program_can_read_is_not(self):
+        z80, chip = self.SIZE - 2103, 0x37907
+        for at in (10, 17, 0x378C4 + 50, chip + 45, chip + 517, chip + 546, chip + 583 + 13 * 23, z80 - 72, z80 - 33, z80 + 18, z80 + 27):
+            self.assertEqual(self.differs(at), [], hex(at))
+
+    def test_states_that_cannot_be_compared_say_so(self):
+        for a, b in ((b"", b""), (bytes(self.SIZE), bytes(self.SIZE - 1)), (bytes(100), bytes(100))):
+            self.assertEqual(neogeo.state_differences(a, b), ["no comparable save state"])
+
+    def test_the_parked_sound_program_replaces_the_m_rom_alone(self):
+        neo, _ = fake_neo()
+        out = neogeo.with_parked_m1(neo)
+        self.assertEqual(len(out), len(neo))
+        before, after = neogeo.neo_parts(neo), neogeo.neo_parts(out)
+        self.assertEqual([k for k in before if before[k] != after[k]], ["m"])
+        self.assertEqual(after["m"][:4], b"\xf3\x31\xfc\xff")                  # di; ld sp
+        self.assertEqual(after["m"][0x66], 0xF5)                               # its NMI handler
+
+
 class CartTest(unittest.TestCase):
     def test_eyecatch_flag_patches_exactly_one_p_rom_byte(self):
         neo, p = fake_neo(2)

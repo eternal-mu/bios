@@ -209,5 +209,16 @@ class Smil(unittest.TestCase):
         self.assertAlmostEqual(video.bezier_y(0.05, 0.7, 0.1, 1, 1), 1, places=6)
 
 
+class SynthWithoutNumpy(unittest.TestCase):
+    def test_every_modern_note_is_the_one_render_plays(self):
+        import synth
+        from score import hz, load
+        for e in load("converge")["modern"]:
+            f, n = hz(e["pitch"], e.get("cents", 0)), int(round(e["len"] * render.SR))
+            got = np.array(synth.note(f, n, e, e["voice"], render.SR))
+            want = render.soft_note(f, n, e, e["voice"])
+            self.assertEqual(len(got), len(want))
+            self.assertLess(np.abs(got - want).max(), 1e-9, e)
+
 if __name__ == "__main__":
     unittest.main()

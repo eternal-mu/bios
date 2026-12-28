@@ -62,6 +62,10 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(ci.plan(["tools/saturnrun/suites.py"], ALL + ["saturn"]), {"bios": [], "emu": ["saturn"], "tests": True})
         self.assertEqual(ci.plan(["tools/saturnrun/suites.py"], ALL)["emu"], [])
 
+    def test_a_playstation_runner_change_boots_playstation(self):
+        self.assertEqual(ci.plan(["tools/ps1run/run_jingle.py"], ALL + ["ps1"])["emu"], ["ps1"])
+        self.assertEqual(ci.plan(["tools/ps1run/run_jingle.py"], [b for b in ALL if b != "ps1"])["emu"], [])
+
     def test_emu_runs_everywhere_when_the_runner_or_release_tool_changes(self):
         for f in ("tools/emuboot/runner.py", "tools/emuboot/pins.toml", "tools/release/release.py"):
             self.assertEqual(ci.plan([f], ALL), {"bios": [], "emu": ALL, "tests": True}, f)

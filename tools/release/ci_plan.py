@@ -6,7 +6,7 @@
 Docs-only changes (*.md except CHANGELOG.md, docs/**) plan nothing. versions.lock and CHANGELOG.md run the unit tests, which hold the version check. build/**, check.sh and .github/** rebuild every BIOS. A change inside a BIOS dir
 builds that BIOS, and so does a change to a file outside it that the BIOS's bios.toml lists in `sources` (the brand source its boot animation is generated from). tools/** and any other non-doc change run only the unit tests. --all, or a base that is missing or unreachable, plans everything.
 `emu` (the BIOS dirs whose test carts are booted on the emulators, tools/emuboot) is `bios` plus: every BIOS when tools/emuboot/** or tools/release/** changed,
-the BIOS a testcarts/<bios>/ change belongs to, and saturn when its runner (tools/saturnrun/**) changed.
+the BIOS a testcarts/<bios>/ change belongs to, and saturn or ps1 when its own runner (tools/<bios>run/**) changed.
 """
 import argparse
 import json
@@ -18,6 +18,7 @@ import tomllib
 SHARED = ("build/", ".github/")
 SHARED_FILES = ("check.sh",)
 EMU_TOOLS = ("tools/emuboot/", "tools/release/")
+RUNNERS = (("tools/saturnrun/", "saturn"), ("tools/ps1run/", "ps1"))   # emulator runners of their own
 
 
 def is_doc(path):
@@ -33,8 +34,9 @@ def emu_plan(files, all_bios, bios):
         parts = f.split("/")
         if parts[0] == "testcarts" and len(parts) > 2 and parts[1] in all_bios:
             emu.add(parts[1])
-        if f.startswith("tools/saturnrun/") and "saturn" in all_bios:
-            emu.add("saturn")
+        for runner, system in RUNNERS:
+            if f.startswith(runner) and system in all_bios:
+                emu.add(system)
     return sorted(emu)
 
 

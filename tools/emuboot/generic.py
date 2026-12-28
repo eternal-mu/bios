@@ -24,7 +24,7 @@ import tomllib
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
-from . import provision
+from . import picture, provision
 from .libretro import Core, EmuError, MEMORY_SYSTEM_RAM
 from .trace import Probe, Snap, Trace, frame_digest
 
@@ -136,28 +136,57 @@ def run_state_plan(plan: Plan, tmp: str, frames: int) -> Trace:
     return trace
 
 
+def prepare(plan: Plan, tmp: str) -> "tuple[str, str]":
+    """(the system folder, the cart to load) for a plan, written under `tmp`."""
+    sysdir = os.path.join(tmp, "system")
+    os.makedirs(sysdir, exist_ok=True)
+    for name, data in plan.sysdir_files.items():
+        with open(os.path.join(sysdir, name), "wb") as f:
+            f.write(data)
+    cart = plan.cart
+    if plan.core == "o2em" and os.path.getsize(cart) == 1024:
+        # the O2EM core sizes a cartridge in 2 KiB banks and loads nothing from a 1 KiB file
+        cart = os.path.join(tmp, "cart.bin")
+        with open(plan.cart, "rb") as f, open(cart, "wb") as out:
+            out.write(f.read().ljust(2048, b"\0"))
+    if plan.nmi is not None:
+        from cvcase import cvcase
+        cart = os.path.join(tmp, "cart.rom")
+        with open(plan.cart, "rb") as f, open(cart, "wb") as out:
+            out.write(cvcase.enable_nmi(f.read(), plan.nmi))
+    return sysdir, cart
+
+
+def run_picture(plan: Plan, layout: picture.Layout, tmp: str) -> Trace:
+    """Boot the plan's BIOS and look at the finished picture (picture.py): a run that judges itself."""
+    trace = Trace(plan.core)
+    try:
+        sysdir, cart = prepare(plan, tmp)
+        core = Core(provision.ensure_core(plan.core), sysdir, plan.options)
+        try:
+            core.load(cart)
+            for n in range(1, layout.frame + 1):
+                core.capture = n == layout.frame
+                core.run(1)
+                trace.frames_run = n
+            with open(cart, "rb") as f:
+                trace.checks = [picture.check(core.shot, layout.ink(f.read()), layout.screen_width, layout.screen_height)]
+            if core.shot:
+                trace.shots[layout.frame] = core.shot
+        finally:
+            core.close()
+    except (EmuError, provision.ProvisionError, OSError) as e:
+        trace.crashed = str(e).splitlines()[0][:200]
+    return trace
+
+
 def run_plan(plan: Plan, tmp: str, frames: Optional[int] = None) -> Trace:
     frames = frames or plan.frames
     if plan.source == "state":
         return run_state_plan(plan, tmp, frames)
     trace = Trace(plan.core)
     try:
-        sysdir = os.path.join(tmp, "system")
-        os.makedirs(sysdir, exist_ok=True)
-        for name, data in plan.sysdir_files.items():
-            with open(os.path.join(sysdir, name), "wb") as f:
-                f.write(data)
-        cart = plan.cart
-        if plan.core == "o2em" and os.path.getsize(cart) == 1024:
-            # the O2EM core sizes a cartridge in 2 KiB banks and loads nothing from a 1 KiB file
-            cart = os.path.join(tmp, "cart.bin")
-            with open(plan.cart, "rb") as f, open(cart, "wb") as out:
-                out.write(f.read().ljust(2048, b"\0"))
-        if plan.nmi is not None:
-            from cvcase import cvcase
-            cart = os.path.join(tmp, "cart.rom")
-            with open(plan.cart, "rb") as f, open(cart, "wb") as out:
-                out.write(cvcase.enable_nmi(f.read(), plan.nmi))
+        sysdir, cart = prepare(plan, tmp)
         core = Core(provision.ensure_core(plan.core), sysdir, plan.options)
         try:
             core.load(cart)

@@ -100,6 +100,7 @@ class Machine(libretro.Core):
         raw = C.string_at(data, pitch * height)
         self.last = (width, height, raw, pitch)
         self.hashes.append(zlib.crc32(raw))
+        super()._video(data, width, height, pitch)      # keeps the picture while capture is on, and feeds a video sink
 
     def picture(self):
         """(width, height, BGRA bytes) of the last frame shown."""

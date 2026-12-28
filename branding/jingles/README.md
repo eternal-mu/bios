@@ -84,20 +84,35 @@ The beats come from `branding/options/src/make_options.py`. A unit test fails if
   Soft chords have a crest factor near 10 dB, so the true-peak cap wins and the files land at about -19 to -18 LUFS.
 - The final chords are voiced open: no seconds or ninths in the top octave (a unit test checks).
 
+## What plays where
+
+A startup picture of ours plays `converge`; no picture, no sound. `src/export.py` quantizes the score for each chip at build time and one small player per BIOS plays it, on the animation's beats, faded out inside the hold. Each BIOS's `test_jingle.py` holds the hand-off to the cycle and state it has without the sound, and `tools/emuboot/jingle.py` judges an emulator's recording. The disc systems hold their hand-off to the frame, against the same image with the player switched off (`tools/ps1run/run_jingle.py`, `tools/saturnrun/run_jingle.py`).
+
+| System | Voicing | Lines kept | Left out, and why |
+|---|---|---|---|
+| PlayStation | modern, as a sample | all of the modern score | the renderer's room and low-pass |
+| Saturn | modern, on short waves | all of the modern score | the renderer's room and low-pass, the pad's detune, the bell's shimmer |
+| ColecoVision | retro, SN76489 | falling, climbing, late A | noise, third line: no room |
+| Famicom Disk System | 2A03 | falling, climbing | late A, noise: no room |
+| Atari 7800 (NTSC) | TIA | falling, climbing | late A, third line, noise: two channels |
+| Neo Geo MVS | retro, on the YM2610 through `sm1` | falling, climbing, late A, both FM notes, noise | nothing; the noise shares the third square and ends before the late A |
+| Neo Geo AES | none | | silent: no system sound program, only the cartridge's own Z80 program runs there |
+| Atari 5200 | none | | silent: the barest two-line player is 65 bytes and 10 are free (`a5200/README.md`) |
+| Intellivision | none | | silent: the smallest player is 69 words and 48 are free, in runs of 3 or fewer (`intv/README.md`) |
+| Atari Lynx | none | | silent: no startup picture |
+| Odyssey² | none | | silent: no startup picture of ours (its `selectgame` screen draws no mark) |
+| Atari 7800 (PAL) | none | | silent: no startup picture |
+
 ## Where it can play
 
 A jingle plays only where our own code owns the sound chip during our boot screen. Per system:
 
 ### Neo Geo MVS: YM2610, driven by the Z80
 
-- Our BIOS runs the MVS boot screen for 90 vertical blanks before the first USER call (`neogeo/README.md`), and a 1.8 s jingle is 107 frames, so a jingle for this screen is trimmed to 90 frames or less.
-- While the boot screen runs, latch `$3A000B` selects the board's own ROMs, which on the public memory map includes the system Z80 ROM `sm1`. Our open `sm1` can carry a small driver and the YM2610 jingle.
-- Once the cartridge side is selected (`$3A001B`), the Z80 belongs to the cartridge's own sound driver; our jingle is finished or stopped before that.
-- **Export format:**
-  - The YM2610 render becomes a register-write stream: `(frame delta, port, register, value)` bytes. Port A carries the SSG registers `$00`-`$0D`, FM channels 1 and 2, and the shared registers. Port B carries FM channels 3 and 4.
-  - The `sm1` driver plays the stream from a YM2610 timer interrupt at the frame rate.
-  - The SSG periods (TP), FM F-numbers and blocks, and attenuations are already the values `render.py` quantizes to. FM needs one 4-operator patch per timbre, with the two used operators set and the rest muted.
-  - Size: about 300 to 600 bytes per jingle.
+- The 68000 BIOS never touches the YM2610. Only the Z80 does, running the sound program that is mapped at the time.
+- **MVS:** the board's sound program `sm1` is mapped with the board's fix ROM while the eye-catcher is up. The 68000 sends it one command, `$07`, as the animation starts (`neogeo/jingle.S`), and `sm1` plays the exported register stream a frame a tick of the chip's timer A (`neogeo/sm1/sm1.S`). The attract cycle's eye-catcher is silent. Command `$02` stays a reply only: a cartridge's program answers it with the game's own music.
+- **AES:** there is no system sound program (the Z80 always runs the cartridge's `m1`), so the AES start-up is silent. It shows no eye-catcher either.
+- Not checked on real hardware: that the fix-ROM latch `$3A000B` maps `sm1` there, as it does on the emulators.
 
 ### Neo Geo AES
 
@@ -105,8 +120,9 @@ No jingle: our BIOS draws no boot screen on the AES.
 
 ### ColecoVision: SN76489, OS-7
 
-- Our OS-7 plays the SN76489 render on its own title screen, with the Grow frames, and silences all four channels (attenuation 15) before it jumps to the game.
-- **Export format:** use the open OS-7's own sound engine: the jingle is one more song in its note-list format, played by the same engine. A raw per-frame stream of SN76489 latch and data bytes (`1cc0nnnn` + `00nnnnnn` for a 10-bit period, `1cc1aaaa` for attenuation) is the fallback. The N values are those `render.py` uses at 3.579545 MHz.
+- The title screen comes up when the cartridge header starts `AA 55` and lasts 770 frames; a `55 AA` header skips it, and with it the sound.
+- The BIOS owns the SN76489 there (I/O port `$FF`). The screen's own frame waits feed the chip a per-frame stream of latch and data bytes (`coleco/jingle.S`); the game-facing sound engine and its RAM are not touched.
+- The late A is 2 dB louder than the score's level: the climbing D4 square has its third harmonic on the same pitch.
 
 ### Atari Lynx: Mikey
 

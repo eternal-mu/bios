@@ -3,6 +3,8 @@
 
 An MPL-2.0-licensed replacement for the 1 KiB BIOS of the Magnavox Odyssey² and Philips Videopac G7000: the internal ROM of the console's Intel 8048, which emulator cores such as the libretro O2EM core load as `o2rom.bin`.
 
+No boot sound: the BIOS shows no startup picture of ours (its `selectgame` screen draws no mark), and the jingle goes with one (`branding/jingles/README.md`).
+
 ## Layout
 
 | File | What |
