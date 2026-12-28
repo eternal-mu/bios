@@ -9,6 +9,14 @@ import gen_kanji
 import hostc
 
 
+def with_font(make):
+    """make(), for a setUpClass: unittest lets a SystemExit from one (a font that cannot be had) end the whole run, so it goes on as an error."""
+    try:
+        return make()
+    except SystemExit as e:
+        raise RuntimeError(e.code) from e
+
+
 class Fit(unittest.TestCase):
     ROWS = [1 << (i % 16) for i in range(16)]   # sixteen different rows
 
@@ -40,7 +48,7 @@ class Widen(unittest.TestCase):
 class Font(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.glyphs = gen_kanji.glyphs()
+        cls.glyphs = with_font(gen_kanji.glyphs)
 
     def test_each_set_has_the_count_and_ends_the_documented_ranges_name(self):
         two, three = gen_kanji.codes(2), gen_kanji.codes(3)
@@ -62,7 +70,7 @@ class Lookup(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
-            gen_kanji.write(tmp)
+            with_font(lambda: gen_kanji.write(tmp))
             cls.lib = hostc.load("src/kernel/krom.c", include=[tmp])
         for name in ("krom_glyph", "krom_offset"):
             getattr(cls.lib, name).argtypes = [ctypes.c_uint32]

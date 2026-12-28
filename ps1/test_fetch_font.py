@@ -2,6 +2,8 @@
 """The font the build downloads (fonts/unifont.toml): only the pinned bytes are ever used, and every failure is one line."""
 import hashlib
 import os
+import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -9,6 +11,7 @@ from unittest import mock
 
 import fetch_font
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 GOOD = b"0041:00\n"
 
 
@@ -83,6 +86,18 @@ class Fetch(unittest.TestCase):
         self.assertTrue(pin["url"].startswith("https://unifoundry.com/"))
         self.assertTrue(pin["url"].endswith("/" + pin["file"]))
         self.assertIn(pin["sha256"], readme)
+
+
+class NoFont(unittest.TestCase):
+    """A font that cannot be had fails the tests that read it, with the reason, and the run still ends with its summary."""
+
+    def test_only_the_classes_that_read_the_font_fail(self):
+        with tempfile.TemporaryDirectory() as cache:
+            env = dict(os.environ, RELIABIOS_EMU_CACHE=cache, https_proxy="http://127.0.0.1:9", no_proxy="")   # a proxy nobody answers
+            r = subprocess.run([sys.executable, "-m", "unittest", "test_kanji"], cwd=HERE, env=env, capture_output=True, text=True, timeout=120)
+        self.assertRegex(r.stderr, r"(?m)^Ran [1-9]\d* tests")
+        self.assertIn("FAILED (errors=2)", r.stderr)
+        self.assertEqual(r.stderr.count("RuntimeError: ps1 font: cannot download"), 2, r.stderr)
 
 
 if __name__ == "__main__":
