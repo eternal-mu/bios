@@ -4,9 +4,14 @@
 The glyphs come from GNU Unifont's Japanese version, `unifont_jp-18.0.02.hex.gz`, unmodified, from
 `https://unifoundry.com/pub/unifont/unifont-18.0.02/font-builds/` (sha256
 `f70435d314175d48c675369e4cfd3fe4545dc5097482927f6e9b0527b5ddd968`). The file is not committed: `unifont.toml` pins the address and
-the checksum, and `../fetch_font.py` downloads it once into `$RELIABIOS_EMU_CACHE` or `~/.cache/reliabios/emu`. Without the network
-and a cached copy the build stops. `gen_kanji.py` reads it at build time and nothing else uses it; the boot screen keeps the brand's
-pixel font.
+the checksum, and `../fetch_font.py` downloads it once into `$RELIABIOS_EMU_CACHE` or `~/.cache/reliabios/emu`. `gen_kanji.py`
+reads it at build time and nothing else uses it; the boot screen keeps the brand's pixel font.
+
+If that address sends other bytes or cannot be reached, `fetch_font.py` takes GNU's source archive instead,
+`https://ftp.gnu.org/gnu/unifont/unifont-18.0.02/unifont-18.0.02.tar.gz` (42.6 MB, sha256
+`a36f000d6f465880a285c0b9aa45bcbed66fb9a217e9d593efc81e8b7066f8c7`), and uses its `font/precompiled/unifont_jp-18.0.02.hex`, checked
+against the sha256 of the unpacked font (`1d538cbf923cfb78ff3ec95fcb7fb65e60d21f92b10320dfa73f6687266a7abb`). Only the checked font
+is kept, never the archive. With no good copy from either and none cached, the build stops.
 
 Copyright (C) 1998-2026 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller, Johnnie Weaver, David Corbett, and others.
 Dual licensed, SIL Open Font License 1.1 or GPL 2+ with the font embedding exception (`https://unifoundry.com/unifont/`);

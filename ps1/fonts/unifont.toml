@@ -3,3 +3,10 @@
 file = "unifont_jp-18.0.02.hex.gz"
 url = "https://unifoundry.com/pub/unifont/unifont-18.0.02/font-builds/unifont_jp-18.0.02.hex.gz"
 sha256 = "f70435d314175d48c675369e4cfd3fe4545dc5097482927f6e9b0527b5ddd968"
+hex_sha256 = "1d538cbf923cfb78ff3ec95fcb7fb65e60d21f92b10320dfa73f6687266a7abb"   # the font unpacked
+
+# Asked only when the address above gives other bytes or none: GNU's source archive, which holds the same font unpacked.
+[second]
+url = "https://ftp.gnu.org/gnu/unifont/unifont-18.0.02/unifont-18.0.02.tar.gz"
+sha256 = "a36f000d6f465880a285c0b9aa45bcbed66fb9a217e9d593efc81e8b7066f8c7"
+member = "unifont-18.0.02/font/precompiled/unifont_jp-18.0.02.hex"
