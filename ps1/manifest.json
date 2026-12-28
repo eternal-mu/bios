@@ -5,15 +5,15 @@
       "file": "ps1.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "7565427c5e12d313c02425824dcd748c71e15f3133e5dfd18c6b646494a83a5d",
+      "sha256": "6852151c487d11fa0f7a65c98038fce41f85f1dee1061ead54fc2baad872f81b",
       "size": 524288,
-      "sources_sha256": "f0263409d8ef6fcdc2be5fe6044a1ce3218ca99facb20109e3eca3c6b11c66f2",
+      "sources_sha256": "428e978a9564e7e960297e8ad9978b9f98a39db99e36f92aca18eab0a9cf8cb5",
       "system": "psx"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "f0263409d8ef6fcdc2be5fe6044a1ce3218ca99facb20109e3eca3c6b11c66f2",
+  "sources_sha256": "428e978a9564e7e960297e8ad9978b9f98a39db99e36f92aca18eab0a9cf8cb5",
   "title": "PlayStation BIOS (512 KiB, MIPS R3000A)",
-  "version": "1.1.0"
+  "version": "1.1.2"
 }

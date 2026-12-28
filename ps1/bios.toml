@@ -5,7 +5,7 @@ name = "ps1"
 title = "PlayStation BIOS (512 KiB, MIPS R3000A)"
 arch = "mipsel"
 licence = "MPL-2.0 AND OFL-1.1"   # the code is MPL-2.0; the Japanese glyphs in the image are OFL-1.1 (fonts/README.md)
-version = "1.1.0"
+version = "1.1.2"
 released = true
 sources = [
   "ps1/bios.ld",
@@ -26,6 +26,7 @@ sources = [
   "ps1/src/boot/cnf.c",
   "ps1/src/boot/gte.s",
   "ps1/src/boot/hardware.c",
+  "ps1/src/boot/jingle.c",
   "ps1/src/boot/kanji.c",
   "ps1/src/boot/picture.c",
   "ps1/src/boot/region.c",
@@ -62,10 +63,12 @@ sources = [
   "build/mipsel.mk",
   "build/mipsel-env.sh",
   "branding/options/src/brand_core.py",
+  "branding/options/src/modern_boot.py",
+  "branding/boot/grow-modern@2x.svg",   # the wordmark's outlines
+  "branding/tokens.json",               # the modern startup's colours
   "branding/options/src/pixelfont.py",
   "branding/options/src/make_options.py",
-  "branding/fonts/PressStart2P-Regular.ttf",
-]
+  "branding/fonts/PressStart2P-Regular.ttf", "branding/jingles/converge.json", "branding/jingles/src/export.py", "branding/jingles/src/score.py", "branding/jingles/src/synth.py", "branding/jingles/src/encode.py"]
 pins = "ps1/pins.toml"
 root_name = "scph5501.bin"   # the file name Beetle PSX reads for a North American disc; scph5500.bin for Japan and scph5502.bin for Europe are the same bytes
 

@@ -19,6 +19,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 ### neogeo 1.0.14
 - The startup now plays the reliaBIOS jingle
 
+### ps1 1.1.2
+- The startup now plays the reliaBIOS jingle
+
 ### fds 0.4.7
 - Startup jingle now hands off to the disk exactly on time
 
@@ -32,6 +35,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 - Many more program calls answered; input is safe by default
 
 ### neogeo 1.0.13
+- Startup screen has the modern look: rounded bars, gradient, glow
+
+### ps1 1.1.1
 - Startup screen has the modern look: rounded bars, gradient, glow
 
 ### coleco 1.0.7

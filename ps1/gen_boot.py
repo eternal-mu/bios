@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The boot picture, generated at build time from branding/: the L2 bars and their Grow timing, the wordmark in the pixel font, palette P2 and
-the no-disc message. `gen_boot.py OUT` writes the C header the boot code includes."""
+"""The boot picture, generated at build time from branding/: the modern startup (branding/options/src/modern_boot.py) on the retro beats, as
+rectangles to upload over a ground the GPU shades, and the no-disc message in the pixel font. `gen_boot.py OUT` writes the C header the boot
+code includes."""
 import os
 import re
 import sys
@@ -9,13 +10,73 @@ import sys
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "branding", "options", "src")
 sys.path.insert(0, SRC)
 import brand_core  # noqa: E402
+import modern_boot as mb  # noqa: E402
 
 WIDTH, HEIGHT = 640, 480        # interlaced
-DESIGN_HEIGHT = 448             # the brand's boot design, centred on the screen
 HOLD_SECONDS_FRAMES = {60: 30, 50: 25}
-MARK_UNIT = 2                   # pixels per unit of the 64 grid
 MESSAGE = "NO DISC"
 MESSAGE_PX = 2
+GRID_X, GRID_Y = 8, 6           # the ground: this many shaded quads across and down
+DITHER = ((-4, 0, -3, 1), (2, -2, 3, -1), (-3, 1, -4, 0), (3, -1, 2, -2))     # the GPU's: added before an 8-bit channel is cut to 5 bits
+
+
+def corner(i, j):
+    """(r, g, b) of the ground at grid point (i, j)."""
+    base = mb.Look(WIDTH, HEIGHT)
+    return tuple(int(v + 0.5) for v in base.ground(i * WIDTH // GRID_X - 0.5, j * HEIGHT // GRID_Y - 0.5))
+
+
+class Ps1Look(mb.Look):
+    """The modern startup at 640x480, on the ground as the GPU shades it: two triangles a grid cell, each linear."""
+
+    def __init__(self):
+        super().__init__(WIDTH, HEIGHT)
+        self.corners = [[corner(i, j) for i in range(GRID_X + 1)] for j in range(GRID_Y + 1)]
+
+    def ground(self, x, y):
+        w, h = WIDTH // GRID_X, HEIGHT // GRID_Y
+        i, j = x // w, y // h
+        u, v = (x - i * w) / w, (y - j * h) / h
+        tl, tr, bl, br = self.corners[j][i], self.corners[j][i + 1], self.corners[j + 1][i], self.corners[j + 1][i + 1]
+        if u + v <= 1:
+            return tuple(a + (b - a) * u + (c - a) * v for a, b, c in zip(tl, tr, bl))
+        return tuple(d + (c - d) * (1 - u) + (b - d) * (1 - v) for b, c, d in zip(tr, bl, br))
+
+
+LOOK = Ps1Look()
+
+
+def five(rgb, x, y):
+    """An 8-bit colour at (x, y) as the frame buffer's 5 bits a channel, dithered as the GPU does."""
+    d = DITHER[y & 3][x & 3]
+    return tuple(min(255, max(0, v + d)) >> 3 for v in rgb)
+
+
+def halfword(c):
+    return c[0] | c[1] << 5 | c[2] << 10
+
+
+def ground15(x, y):
+    return five([int(v + 0.5) for v in LOOK.ground(x, y)], x, y)
+
+
+class Painter:
+    """The look as 15-bit colours, each an index into one table."""
+
+    def __init__(self):
+        self.colours: dict = {}
+
+    def __call__(self, widths, step, box):
+        x0, y0, x1, y1 = box
+        rows = LOOK.render(widths, step, box)
+        return {(x0 + i, y0 + j): self.colours.setdefault(halfword(five(c, x0 + i, y0 + j)), len(self.colours))
+                for j, row in enumerate(rows) for i, c in enumerate(row)}
+
+
+def target():
+    """Rows of 5-bit colours of the finished picture."""
+    rows = LOOK.render([r[2] for r in brand_core.RECTS], 3)
+    return [[five(c, x, y) for x, c in enumerate(row)] for y, row in enumerate(rows)]
 
 
 def palette():
@@ -29,27 +90,14 @@ def palette():
 
 
 def layout(height):
-    """Where things go, in pixels of a screen `height` lines tall."""
-    px, size = brand_core.BOOT_WORD_PX, 64 * MARK_UNIT
-    top, middle = (HEIGHT - DESIGN_HEIGHT) // 2, DESIGN_HEIGHT // 2
-    at_full = {
-        "mark_x": (WIDTH - size) // 2,
-        "mark_y": top + middle - size - px * 2,
-        "word_x": (WIDTH - len(brand_core.word_rows()[0]) * px) // 2,
-        "word_y": top + middle + px * 3,
-        "word_px": px,
-        "message_x": (WIDTH - len(MESSAGE) * 8 * MESSAGE_PX) // 2,
-        "message_y": 340,
-        "message_px": MESSAGE_PX,
-    }
+    """Where the message goes, in pixels of a screen `height` lines tall."""
+    at_full = {"message_x": (WIDTH - len(MESSAGE) * 8 * MESSAGE_PX) // 2, "message_y": 340, "message_px": MESSAGE_PX}
     return {k: v * height // HEIGHT for k, v in at_full.items()}
 
 
 def frames(fps):
     """The animation at its full length (its last beat) plus the hold of about half a second."""
-    from fractions import Fraction
-    last = brand_core.beat_frame(Fraction(str(brand_core.WORD_T)) + 3 * Fraction(str(brand_core.WORD_STEP)), fps)
-    return last + 1 + HOLD_SECONDS_FRAMES[fps]
+    return len(mb.states(fps)) + HOLD_SECONDS_FRAMES[fps]
 
 
 def runs(rows):
@@ -63,33 +111,32 @@ def bgr(rgb):
 
 
 def _array(ctype, name, rows):
-    body = ",\n".join("    " + ", ".join("%d" % v for v in row) for row in rows)
     width = len(rows[0])
-    shape = "[]" if width == 1 else "[][%d]" % width
-    if width > 1:
-        body = ",\n".join("    {%s}" % ", ".join("%d" % v for v in row) for row in rows)
-    return "static const %s %s%s = {\n%s\n};\n" % (ctype, name, shape, body)
+    if width == 1:
+        values = [str(row[0]) for row in rows]
+        body = ",\n".join("    " + ", ".join(values[i:i + 32]) for i in range(0, len(values), 32))
+        return "static const %s %s[] = {\n%s\n};\n" % (ctype, name, body)
+    body = ",\n".join("    {%s}" % ", ".join("%d" % v for v in row) for row in rows)
+    return "static const %s %s[][%d] = {\n%s\n};\n" % (ctype, name, width, body)
 
 
 def header():
-    mark, _, ground, word = palette()
+    _, _, _, word = palette()
     lay = layout(HEIGHT)
-    out = ["/* Generated by ps1/gen_boot.py from branding/. */\n"]
-    for name, value in (("ART_GROUND", "0x%06x" % bgr(ground)), ("ART_MARK", "0x%06x" % bgr(mark)), ("ART_INK", "0x%06x" % bgr(word))):
-        out.append("#define %s %s\n" % (name, value))
-    for key in ("mark_x", "mark_y", "word_x", "word_y", "word_px", "message_x", "message_y", "message_px"):
+    out = ["/* Generated by ps1/gen_boot.py from branding/. */\n", "#define ART_INK 0x%06x\n" % bgr(word),
+           "#define ART_GRID_X %d\n#define ART_GRID_Y %d\n" % (GRID_X, GRID_Y)]
+    for key in ("message_x", "message_y", "message_px"):
         out.append("#define ART_%s %d\n" % (key.upper(), lay[key]))
-    out.append("#define ART_WORD_WIDTH %d\n" % len(brand_core.word_rows()[0]))
-    fades = [bgr(tuple(round(g + (w - g) * (k + 1) / 4) for w, g in zip(word, ground))) for k in range(4)]
-    out.append(_array("uint32_t", "art_fades", [[v] for v in fades]))
-    out.append(_array("uint16_t", "art_bar_boxes", [[x * MARK_UNIT, y * MARK_UNIT, h * MARK_UNIT] for x, y, _, h in brand_core.RECTS]))
+    out.append(_array("uint32_t", "art_ground", [[bgr(c)] for row in LOOK.corners for c in row]))
+    paint, patches, cache = Painter(), mb.Patches(), {}
     for fps, rate in ((60, "ntsc"), (50, "pal")):
-        n = frames(fps)
-        out.append("#define ART_FRAMES_%s %d\n" % (rate.upper(), n))
-        out.append(_array("uint16_t", "art_bars_%s" % rate,
-                          [[brand_core.bar_width(i, w, f / fps) * MARK_UNIT for i, (_, _, w, _) in enumerate(brand_core.RECTS)] for f in range(n)]))
-        out.append(_array("uint8_t", "art_word_%s" % rate, [[brand_core.word_step_frame(f, fps) + 1] for f in range(n)]))
-    out.append(_array("uint8_t", "art_word_runs", runs(brand_core.word_rows())))
+        draws, upto = mb.animate(LOOK, fps, paint, 2, patches, cache, HOLD_SECONDS_FRAMES[fps])
+        out.append("#define ART_FRAMES_%s %d\n" % (rate.upper(), frames(fps)))
+        out.append(_array("uint16_t", "art_draw_%s" % rate, [[v] for v in draws]))
+        out.append(_array("uint16_t", "art_upto_%s" % rate, [[v] for v in upto]))
+    out.append(_array("uint32_t", "art_rects", patches.rects))
+    out.append(_array("uint16_t", "art_clut", [[c] for c in paint.colours]))
+    out.append(_array("uint8_t", "art_pixels", [[v] for v in patches.pixels]))
     message = [(x + 8 * i, y, length) for i, ch in enumerate(MESSAGE) if ch != " " for x, y, length in runs(brand_core.FONT[ch])]
     out.append(_array("uint8_t", "art_message_runs", message))
     return "".join(out)

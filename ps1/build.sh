@@ -16,6 +16,7 @@ prefix=$("$root/build/toolchains.sh" mipsel)
 tmp=$(mktemp -d)
 trap 'find "${tmp:?}" -mindepth 1 -delete; rmdir "$tmp"' EXIT
 python3 "$here/gen_boot.py" "$tmp/boot_art.h"
+python3 -I "$root/branding/jingles/src/export.py" ps1 "$tmp/jingle_data.h"    # the boot jingle (branding/jingles/), never committed
 python3 "$here/gen_kanji.py" "$tmp"
 
 srcs=$(cd "$here" && find src -name '*.c' -o -name '*.s' | LC_ALL=C sort | tr '\n' ' ')

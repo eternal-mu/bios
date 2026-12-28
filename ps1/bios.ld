@@ -69,6 +69,7 @@ SECTIONS {
     __boot_stack = 0x8000cff0;
     __exception_stack = 0x8000def0;
     ASSERT(__bss_end <= 0x8000c000, "the resident part does not fit below the stacks")
+    ASSERT(__bss_end + 0x700 <= 0x8000c000, "no room for the boot picture's ground list above the resident part (picture.c)")
 
     /* What programs that patch the kernel write into: checked here, so that no later change moves it unseen. */
     ASSERT((exception_entry & 0xff) < 0x80, "H: the low byte must be 00h-7Fh")

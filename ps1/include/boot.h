@@ -10,6 +10,7 @@ void video_no_disc(void);    /* once the animation is over: the finished picture
 int video_finished(void);
 void video_wait(int frames);
 void video_stop(void);
+void jingle_tick(uint32_t frame, uint32_t frames); /* the boot jingle, once a frame of the animation (jingle.c) */
 void hardware_start(void);   /* SPU, DMA and GTE as a program finds them */
 void gte_start(void);
 int console_is_pal(void);            /* times the video clock: resets the GPU and counters 1 and 2 */
