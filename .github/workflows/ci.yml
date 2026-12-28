@@ -169,8 +169,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install fontTools (the font tests read TTF files)
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends python3-fonttools python3-brotli
+      - name: Install what the tests call (every BIOS's toolchain, ffmpeg, the font libraries)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(build/ci-deps.sh) ffmpeg python3-pil python3-fonttools python3-brotli
+      - name: Install the 8048 and CP1610 assembler (no distro package; pinned build from source)
+        run: build/install-asl.sh
+      - name: Install the pinned mipsel compiler (Ubuntu 26.04 has none; pinned packages)
+        run: build/install-mipsel-gcc.sh
       - name: Unit tests
         run: ./check.sh --tests-only
   # The one check branch protection requires: green when every job that ran passed (skipped jobs are fine).

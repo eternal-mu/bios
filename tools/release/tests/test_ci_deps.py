@@ -76,6 +76,15 @@ class CiDepsTest(unittest.TestCase):
             self.assertIsNotNone(found)
             self.assertLess(found.start(), text.find("release.py dist"))
 
+    def test_the_tests_job_installs_every_program_the_tests_call(self):
+        # the unit tests build BIOS images themselves and run ffmpeg: the same list and pinned installers as the other jobs, ahead of the run
+        text = jobs("ci.yml")["tests"]
+        run = text.index("./check.sh --tests-only")
+        for part in (r"apt-get install [^\n]*\$\(build/ci-deps\.sh\)[^\n]*\bffmpeg\b", r"run: build/install-asl\.sh\n", r"run: build/install-mipsel-gcc\.sh\n"):
+            found = re.search(part, text)
+            self.assertIsNotNone(found, part)
+            self.assertLess(found.start(), run, part)
+
     def test_a_mipsel_toolchain_without_gcc_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             for tool in ("as", "ld", "objcopy", "nm"):
