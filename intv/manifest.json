@@ -5,24 +5,24 @@
       "file": "exec.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "9810e097d44e5da5e5fabcdbbc020306c067f1972e77f173840f0422eafaca5c",
+      "sha256": "53b89d75a1d45b63fb694523b22c46a4306cc1e2cc50d9dd0fce1ab5e69ea4af",
       "size": 8192,
-      "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+      "sources_sha256": "0e10de9ad82118c94a2469d3c0af132d7fbd28a60cb5bf92d6709fb6ca04fe20",
       "system": "intellivision"
     },
     {
       "file": "grom.bin",
       "licence": "MPL-2.0 AND OFL-1.1",
       "region": "",
-      "sha256": "2e7e368b4bd0a18b5ba9c2b49fa94e8e53b5493ec5381f3dc373db54b7d018f9",
+      "sha256": "4a0d536ab07811cddb48046f17ba672b14710b0c369bfbe8bbb9b2720348ea17",
       "size": 2048,
-      "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+      "sources_sha256": "0e10de9ad82118c94a2469d3c0af132d7fbd28a60cb5bf92d6709fb6ca04fe20",
       "system": "intellivision"
     }
   ],
   "licence": "MPL-2.0 AND OFL-1.1",
   "schema_version": 1,
-  "sources_sha256": "4d232a298f121bf5e49c11084fe9140c06df6b253ff73872d11fc1be84923dcf",
+  "sources_sha256": "0e10de9ad82118c94a2469d3c0af132d7fbd28a60cb5bf92d6709fb6ca04fe20",
   "title": "Intellivision Executive ROM and graphics ROM (CP1610)",
-  "version": "0.1.13"
+  "version": "0.5.0"
 }

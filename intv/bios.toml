@@ -8,9 +8,9 @@ status = "planned"
 title = "Intellivision Executive ROM and graphics ROM (CP1610)"
 arch = "cp1610"
 licence = "MPL-2.0 AND OFL-1.1"
-version = "0.1.13"   # this BIOS's own version, separate from the release's (README "Versions")
-# Files outside intv/ listed here are inputs of this BIOS: the boot visuals and the graphics ROM's character set are generated from the shared brand sources at build time (the boot animation and the character set).
-sources = ["intv/exec.s", "intv/exec_objects.s", "intv/exec_sound.s", "intv/build.sh", "intv/gen_boot.py", "intv/gen_grom.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
+version = "0.5.0"   # this BIOS's own version, separate from the release's (README "Versions")
+# Files outside intv/ listed here are inputs of this BIOS: the boot visuals and the graphics ROM's character set are generated from the shared brand sources at build time (the startup picture and the character set).
+sources = ["intv/exec.s", "intv/exec_objects.s", "intv/exec_scan.s", "intv/exec_sound.s", "intv/exec_builtin.s", "intv/exec_entries.s", "intv/exec_title.s", "intv/exec_cards.s", "intv/build.sh", "intv/gen_boot.py", "intv/gen_grom.py", "branding/options/src/brand_core.py", "branding/options/src/pixelfont.py", "branding/options/src/make_options.py", "branding/fonts/PressStart2P-Regular.ttf"]
 pins = "intv/pins.toml"
 root_name = "exec.bin"   # the default image's root file: what the FreeIntv libretro core loads from the system folder (4096 words, 8192 bytes). grom.bin's own `root_name` puts it beside it (README "Drop-in")
 

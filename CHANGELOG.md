@@ -4,6 +4,12 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ## [Unreleased]
 
+### intv 0.5.0
+- Game card pictures now load; the startup picture stays still
+
+### intv 0.4.0
+- Programs go on after sounds and controller handlers
+
 ### coleco 1.0.8
 - The startup now plays the reliaBIOS jingle
 
@@ -15,6 +21,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ### fds 0.4.6
 - The startup now plays the reliaBIOS jingle
+
+### intv 0.3.0
+- Many more program calls answered; input is safe by default
 
 ### coleco 1.0.7
 - Title screen shows the whole reliaBIOS name, not a fragment
@@ -45,6 +54,18 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ### fds 0.2.0
 - Disk calls leave stack page parameters alone; no more damaged disks
+
+### intv 0.2.1
+- Multiplying now sets the carry flag right
+
+### intv 0.2.0
+- Collision handlers that objects list now run when they touch
+
+### intv 0.1.19
+- Tunes and sound streams now play their notes at the right pitch
+
+### intv 0.1.18
+- Objects at screen edges now behave correctly
 
 ### fds 0.1.43
 - MemFill with reversed pages follows the ordered cycle rule
@@ -106,6 +127,9 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 ### fds 0.1.24
 - Disk system calls leave the drive control shadow correct
 
+### intv 0.1.17
+- Intellivision second object handler, number printing and multiplying fixed
+
 ### fds 0.1.23
 - Disk system skipped disk ID bytes take the correct number of cycles
 
@@ -126,6 +150,15 @@ All notable changes to reliaBIOS are recorded here. Format: [Keep a Changelog](h
 
 ### fds 0.1.17
 - Disk writes wait for the byte-transfer bit
+
+### intv 0.1.14
+- Intellivision divide hands back the divisor without its sign
+
+### intv 0.1.15
+- Intellivision fill-and-print hands back the right colour word and flags
+
+### intv 0.1.16
+- Intellivision number printing shows the digits of -32768
 
 ### ps1 1.1.0
 - PlayStation boot and no-disc screens now show on European machines

@@ -25,7 +25,7 @@ To contribute, see `CONTRIBUTING.md`.
 | `coleco/` | ColecoVision (OS-7) | Z80 | `colecovision.rom` | 1.0.8 | released |
 | `a7800/` | Atari 7800 (NTSC and PAL) | 6502 | `7800 BIOS (U).rom`, `(E).rom` | 0.1.8 | in progress |
 | `fds/` | Famicom Disk System | 6502 | `disksys.rom` | 0.4.7 | in progress |
-| `intv/` | Intellivision (Executive ROM and GROM) | CP1610 | `exec.bin`, `grom.bin` | 0.1.13 | planned |
+| `intv/` | Intellivision (Executive ROM and GROM) | CP1610 | `exec.bin`, `grom.bin` | 0.5.0 | planned |
 | PC Engine CD | System Card 3 | HuC6280 | | | planned |
 | Sega CD | Mega-CD / Sega CD | 68000 | | | planned |
 | `saturn/` | Sega Saturn | SH-2 x2 | `mpr-17933.bin`, `sega_101.bin`, `saturn_bios.bin` | 1.0.2 | released |

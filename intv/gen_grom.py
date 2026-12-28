@@ -6,7 +6,8 @@
 
 Cards 0-94 are ASCII 32-126 (card = code - 32) from the brand's one OFL pixel font (branding/fonts/, read at build time through branding/options/src/brand_core.py), 1:1 in the 8x8 cell.
 Cards 95-255 are our own simple shapes in the classes the public documentation gives: 95 a solid fill, 164 and 165 the vertical halves, 192-195 four vertical lines, 204-207 four horizontal
-lines, 208 and 209 the horizontal halves, the boot animation's cards (intv/gen_boot.py) and, in every other card, a patterned filler of the "glyph" class. No code lives in the graphics ROM.
+lines, 208 and 209 the horizontal halves, the startup picture's cards (intv/gen_boot.py), from card 248 the bytes that lay the picture out (the Executive reads them) and, in every other card, a
+patterned filler of the "glyph" class. No code lives in the graphics ROM.
 Standard library only."""
 import os
 import sys
@@ -80,6 +81,15 @@ def build():
         if n in cards and cards[n] != p:
             raise ValueError("boot card %d clashes with the reserved shape" % n)
         cards[n] = p
+    data = gen_boot.still_bytes()
+    pad = (0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81)      # behind the last byte: nothing reads it
+    for k in range((len(data) + 7) // 8):
+        n = gen_boot.DATA_CARD + k
+        rows = tuple(data[8 * k:8 * k + 8])
+        rows += pad[len(rows):]
+        if n in cards or card_class(rows) != "glyph":
+            raise ValueError("the picture's bytes do not fit card %d" % n)
+        cards[n] = rows
     k = 0
     for n in range(256):
         if n not in cards:

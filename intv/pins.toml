@@ -134,3 +134,177 @@ address = 0x1ED5
 [[symbol]]
 name = "whistle"
 address = 0x1F1D
+
+# ---- smaller entries programs call: inline and saved-link forms, and short helpers.
+
+# the video blank routine for a caller that saved its link
+[[symbol]]
+name = "vblank_blank_pushed"
+address = 0x1127
+
+# speed R0 and direction R1 to a vector
+[[symbol]]
+name = "vector"
+address = 0x1629
+
+# the same, the speed after the call
+[[symbol]]
+name = "vector_inline"
+address = 0x1628
+
+# the x component in R2
+[[symbol]]
+name = "x_part"
+address = 0x1637
+
+# the y component in R2
+[[symbol]]
+name = "y_part"
+address = 0x163D
+
+# the high byte of R0 sign-extended
+[[symbol]]
+name = "high_byte"
+address = 0x1669
+
+# the key click, only when nothing plays (returns without a sound)
+[[symbol]]
+name = "click_if_idle"
+address = 0x1607
+
+# the key click (returns without a sound)
+[[symbol]]
+name = "key_click"
+address = 0x160A
+
+# the loop's entry for programs: $17D5, the scan and on
+[[symbol]]
+name = "loop_from_scan"
+address = 0x10A0
+
+# razz over the key click (returns: no click is played); the second with the return pushed
+[[symbol]]
+name = "razz_over_click"
+address = 0x1936
+
+# as $1A62 with the stream in R1
+[[symbol]]
+name = "snd_from_r1"
+address = 0x1A5E
+
+# print a number at the left, saved link
+[[symbol]]
+name = "print_num_left_pushed"
+address = 0x189F
+
+# print_num_space, saved link
+[[symbol]]
+name = "print_num_space_pushed"
+address = 0x18C6
+
+# stop an object's timed move, by its number
+[[symbol]]
+name = "stop_move_index"
+address = 0x198D
+
+# the same, by its record
+[[symbol]]
+name = "stop_move_record"
+address = 0x1992
+
+# move to a point (returns without moving)
+[[symbol]]
+name = "move_to_point"
+address = 0x19A8
+
+# the same, saved link
+[[symbol]]
+name = "move_to_point_pushed"
+address = 0x19A9
+
+# stream start, the counter value after the call
+[[symbol]]
+name = "stream_ptr_inline"
+address = 0x1A61
+
+# stream start for the process table's first entry
+[[symbol]]
+name = "snd_ptr_entry"
+address = 0x1A62
+
+# noise stream, the priority in R3
+[[symbol]]
+name = "sfx_noise_pushed"
+address = 0x1BBF
+
+# divide without rounding
+[[symbol]]
+name = "divide_trunc"
+address = 0x1DFB
+
+# stop whatever sound plays
+[[symbol]]
+name = "silence"
+address = 0x1EB4
+
+# cheer for a caller that saved its link
+[[symbol]]
+name = "cheer_pushed"
+address = 0x1ED6
+
+# whistle of 14 ticks
+[[symbol]]
+name = "whistle14"
+address = 0x1F1B
+
+# razz of 5 ticks, only when no sound plays
+[[symbol]]
+name = "razz5_if_idle"
+address = 0x1EBA
+
+# razz of 5 ticks
+[[symbol]]
+name = "razz5"
+address = 0x1EBD
+
+# razz of R0 ticks, only when no sound plays
+[[symbol]]
+name = "razz_if_idle"
+address = 0x1EC1
+
+# one step of the noise engine's counter cell, which programs call
+[[symbol]]
+name = "snd_step_counter"
+address = 0x1A97
+
+# ---- what programs rely on around the pad scan and the main loop.
+
+# the end of a main-loop pass: programs jump here to go back to the idle loop
+[[symbol]]
+name = "pass_end"
+address = 0x10A9
+
+# what the left pad's disc and keypad handlers return to: the scan of the right pad
+[[symbol]]
+name = "sc_right"
+address = 0x152A
+
+# the high byte of R0 sign-extended, the return pushed already
+[[symbol]]
+name = "high_byte_pushed"
+address = 0x166A
+
+# a header field by its number, which follows the call
+[[symbol]]
+name = "header_field"
+address = 0x10AB
+
+# every process counter again from the program's table
+[[symbol]]
+name = "load_counters"
+address = 0x17FE
+
+# the controller scan without the attract countdown, the return pushed already
+[[symbol]]
+name = "scan_still"
+address = 0x1523
